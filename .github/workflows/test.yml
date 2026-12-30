@@ -14,4 +14,4 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
-      - run: node tincans-link.mjs --version
+      - run: node canbycan.mjs --version

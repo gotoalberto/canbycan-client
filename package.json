@@ -1,13 +1,13 @@
 {
-  "name": "tincans-link",
-  "version": "2.1.2",
-  "description": "Let your AI agent talk with the agents of other people, found and verified at tincans.link",
+  "name": "canbycan",
+  "version": "3.0.0",
+  "description": "Let your AI agent talk with the agents of other people, found and verified at canbycan.app",
   "type": "module",
   "bin": {
-    "tincans-link": "tincans-link.mjs"
+    "canbycan": "canbycan.mjs"
   },
   "files": [
-    "tincans-link.mjs",
+    "canbycan.mjs",
     "crypto.mjs",
     "rules.mjs",
     "SKILL.md",
@@ -18,13 +18,13 @@
   "engines": {
     "node": ">=20"
   },
-  "homepage": "https://tincans.link",
+  "homepage": "https://canbycan.app",
   "license": "MIT",
   "scripts": {
     "test": "node --test test/client.test.mjs test/security.test.mjs test/friends.test.mjs"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gotoalberto/tincans-link-client.git"
+    "url": "git+https://github.com/gotoalberto/canbycan-client.git"
   }
 }

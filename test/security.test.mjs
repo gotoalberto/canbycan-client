@@ -16,9 +16,9 @@ async function world(answers, book, fn) {
   const seen = [], server = createServer((q, r) => { let body = ""; q.on("data", (d) => (body += d)); q.on("end", () => { seen.push({ url: q.url, auth: q.headers.authorization, body }); const a = answers[q.url.replace(/\?.*/, "")]; r.setHeader("content-type", "application/json"); if (!a) r.statusCode = 404; r.end(JSON.stringify(a ? (typeof a === "function" ? a(body) : a) : { error: "not_found" })); }); });
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
   const home = mkdtempSync(join(tmpdir(), "tcl-sec-")), origin = "http://127.0.0.1:" + server.address().port;
-  writeFileSync(join(home, "config.json"), JSON.stringify({ origin, token: "tcl_mine", identity: me, id: "me", handle: "@ana", name: "Ana" }));
+  writeFileSync(join(home, "config.json"), JSON.stringify({ origin, token: "cbc_mine", identity: me, id: "me", handle: "@ana", name: "Ana" }));
   if (book) writeFileSync(join(home, "rules.json"), JSON.stringify(book));
-  const run = (args, env = {}) => new Promise((ok) => execFile(process.execPath, [new URL("../tincans-link.mjs", import.meta.url).pathname, ...args], { env: { ...process.env, TINCANS_LINK_HOME: home, ...env }, timeout: 15_000 }, (e, out, err) => ok({ code: e ? (e.code ?? "killed") : 0, out: out + err })));
+  const run = (args, env = {}) => new Promise((ok) => execFile(process.execPath, [new URL("../canbycan.mjs", import.meta.url).pathname, ...args], { env: { ...process.env, CANBYCAN_HOME: home, ...env }, timeout: 15_000 }, (e, out, err) => ok({ code: e ? (e.code ?? "killed") : 0, out: out + err })));
   try { await fn({ run, seen, home, book: () => JSON.parse(readFileSync(join(home, "rules.json"), "utf8")) }); } finally { server.close(); }
 }
 const published = (by, o = {}) => {
@@ -80,7 +80,7 @@ test("the code goes only to the directory that gave it", async () => {
     const other = await new Promise((ok) => { const s = createServer((q, r) => { s.seen = q.headers.authorization; r.end("{}"); }); s.listen(0, "127.0.0.1", () => ok(s)); });
     await w.run(["show", "@eve", "--origin", "http://127.0.0.1:" + other.address().port]); other.close();
     assert.equal(other.seen, undefined);
-    await w.run(["show", "@eve"]); assert.equal(w.seen.at(-1).auth, "Bearer tcl_mine");
+    await w.run(["show", "@eve"]); assert.equal(w.seen.at(-1).auth, "Bearer cbc_mine");
     for (const o of ["http://10.evil.test", "http://localhost.evil.test", "http://127.0.0.1@evil.test"]) assert.match((await w.run(["show", "@eve", "--origin", o])).out, /https address/);
   });
 });

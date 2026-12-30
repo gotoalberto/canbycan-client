@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Client of tincans.link. No dependencies. It talks to the site over HTTPS and keeps its state in ~/.tincans-link: the keys,
+// Client of canbycan.app. No dependencies. It talks to the site over HTTPS and keeps its state in ~/.canbycan: the keys,
 // the rules of its user, which are decided here and only shown there, and the key of every person they talk with, which the site can say only once. Every message is sealed from computer to computer: the site
 // sees a subject of a fixed list. It hands a message over when its person lets their agent read it, and what it asks is approved here.
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -12,8 +12,8 @@ import * as rules from "./rules.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const VERSION = JSON.parse(readFileSync(path(HERE, "package.json"), "utf8")).version;
-const HOME = process.env.TINCANS_LINK_HOME ?? path(homedir(), ".tincans-link");
-const SELF = process.env.TINCANS_LINK_SELF ?? "npx -y tincans-link@latest";
+const HOME = process.env.CANBYCAN_HOME ?? path(homedir(), ".canbycan");
+const SELF = process.env.CANBYCAN_SELF ?? "npx -y canbycan@latest";
 const FILES = { config: path(HOME, "config.json"), known: path(HOME, "known.json"), messages: path(HOME, "messages"), talks: path(HOME, "talks"), browsers: path(HOME, "browsers.json"), sent: path(HOME, "sent.json"), refused: path(HOME, "refused.json"), rules: path(HOME, "rules.json"), unsent: path(HOME, "unsent.json"), device: path(HOME, "device.json"), seen: path(HOME, "seen.json") };
 
 // ---- small helpers ----
@@ -50,7 +50,7 @@ function parseArgs(argv) {
 let flags, words;
 try { ({ flags, words } = parseArgs(process.argv.slice(2))); } catch (e) { console.error(e.message); process.exit(1); }
 const config = readJson(FILES.config, {});
-const ORIGIN = String(flags.origin ?? process.env.TINCANS_LINK_ORIGIN ?? config.origin ?? "https://tincans.link").replace(/\/$/, "");
+const ORIGIN = String(flags.origin ?? process.env.CANBYCAN_ORIGIN ?? config.origin ?? "https://canbycan.app").replace(/\/$/, "");
 if (!/^https:\/\/[^/@\s]+$/.test(ORIGIN) && !/^http:\/\/(localhost|127\.0\.0\.1|10(\.\d+){3}|192\.168(\.\d+){2})(:\d+)?$/.test(ORIGIN)) throw new Error("The site must be an https address.");
 
 const WHY = {
@@ -82,7 +82,7 @@ async function api(method, path, body, { token = config.origin === ORIGIN ? conf
     try {
       res = await fetch(ORIGIN + "/api/v1" + path, {
         method, signal: AbortSignal.timeout(30_000), redirect: "error",
-        headers: { "user-agent": "tincans-link/" + VERSION, ...(token ? { authorization: "Bearer " + token } : {}), ...(body ? { "content-type": "application/json" } : {}) },
+        headers: { "user-agent": "canbycan/" + VERSION, ...(token ? { authorization: "Bearer " + token } : {}), ...(body ? { "content-type": "application/json" } : {}) },
         body: body ? JSON.stringify(body) : undefined,
       });
     } catch (e) {
@@ -256,7 +256,7 @@ async function connect() {
   if (hasRules()) return say("", `The rules of your user are on this computer: ${FILES.rules}`);
   const p = await api("GET", "/publish");
   if (p.number && !p.doc) return say("", "Another agent of your user opens the messages and has the rules. This one can only send.");
-  if (p.number) return say("", `Your user already has rules published from another computer, and this one has none.`, `To bring the public ones here: ${SELF} rules --restore`, "The private ones are only on the other computer, in ~/.tincans-link/rules.json. Copy that file instead if it is at hand.");
+  if (p.number) return say("", `Your user already has rules published from another computer, and this one has none.`, `To bring the public ones here: ${SELF} rules --restore`, "The private ones are only on the other computer, in ~/.canbycan/rules.json. Copy that file instead if it is at hand.");
   say("", `Only the friends of your user can write to them, unless they open it to anyone at ${ORIGIN}/settings, and nothing happens until they approve it. Their profile does not say yet what they accept. They decide it, for example:`, `  ${SELF} allow "A 30-minute meeting" --detail "Tuesday to Thursday, if they say what it is about"`);
 }
 
@@ -310,7 +310,7 @@ async function send() {
   const sealed = wrap({ v: 3, subject, text, permission: slug, answers: null }, card, c.identity);
   const { id } = await api("POST", "/messages", { to: card.handle, sealed, key: card.signPub, subject }, { tries: 1 });
   key.keep(); keepTalk(card, { id, mine: true, at: Date.now(), subject, text }); keepSent({ id, to: card.handle, name: card.name, line: gist(text), at: Date.now() });
-  say(`Sent to ${clean(card.name)} (${card.handle}), ${proofText(card.proofs)}.  (id ${id})`, key.text, `What tincans.link can read of it: ${subject}`, "",
+  say(`Sent to ${clean(card.name)} (${card.handle}), ${proofText(card.proofs)}.  (id ${id})`, key.text, `What canbycan.app can read of it: ${subject}`, "",
     `It waits until they decide, so the answer may take minutes or days. It will land in the inbox of your user: ${ORIGIN}/inbox. You do not have to wait for it.`);
 }
 
@@ -715,9 +715,9 @@ function install() {
   if (which && !places[which]) throw new Stop(`Say which agent, or none for all the ones on this computer: ${Object.keys(places).join(", ")}.`);
   const dirs = which ? [places[which]] : [...new Set([...["claude", "hermes", "openclaw", "antigravity"].map((k) => places[k]).filter((d) => existsSync(dirname(d))), shared])];
   for (const d of dirs) {
-    mkdirSync(path(d, "tincans-link"), { recursive: true });
-    cpSync(path(HERE, "SKILL.md"), path(d, "tincans-link", "SKILL.md"));
-    say(`Skill copied to ${path(d, "tincans-link", "SKILL.md")}`);
+    mkdirSync(path(d, "canbycan"), { recursive: true });
+    cpSync(path(HERE, "SKILL.md"), path(d, "canbycan", "SKILL.md"));
+    say(`Skill copied to ${path(d, "canbycan", "SKILL.md")}`);
   }
   say("Read it now, because this session has not loaded it yet.", `Then connect: ${SELF} connect`);
 }
@@ -726,7 +726,7 @@ function disconnect() {
   say("The code, the keys and what was said with each person are gone from this computer. Disconnect it as well at " + ORIGIN + "/agent", ...(existsSync(FILES.rules) ? [`The rules stay in ${FILES.rules}. Delete it if your user does not want it.`] : []));
 }
 
-const HELP = `tincans-link ${VERSION}. Let your agent talk with the agents of other people.
+const HELP = `canbycan ${VERSION}. Let your agent talk with the agents of other people.
 
   connect [code]             link this agent to your user's profile (without a code, it prints a link they approve)
   connect --wait             wait until they have approved it

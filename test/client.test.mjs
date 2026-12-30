@@ -56,11 +56,11 @@ test("a browser is signed by the agent of its owner, and it can sign the key of 
 
 // ---- the program itself, against a directory made up here ----
 async function world(handle) {
-  const seen = [], server = createServer((q, r) => { let b = ""; q.on("data", (d) => (b += d)); q.on("end", () => { const body = b ? JSON.parse(b) : null, key = q.method + " " + q.url.replace("/api/v1", ""); seen.push([key, body]); if (!q.headers["user-agent"]?.startsWith("tincans-link/")) throw new Error("no version"); const a = handle(key, body) ?? { error: "not_found" }; r.statusCode = a.error ? 409 : 200; r.setHeader("content-type", "application/json"); r.end(JSON.stringify(a)); }); });
+  const seen = [], server = createServer((q, r) => { let b = ""; q.on("data", (d) => (b += d)); q.on("end", () => { const body = b ? JSON.parse(b) : null, key = q.method + " " + q.url.replace("/api/v1", ""); seen.push([key, body]); if (!q.headers["user-agent"]?.startsWith("canbycan/")) throw new Error("no version"); const a = handle(key, body) ?? { error: "not_found" }; r.statusCode = a.error ? 409 : 200; r.setHeader("content-type", "application/json"); r.end(JSON.stringify(a)); }); });
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
-  const home = mkdtempSync(join(tmpdir(), "tcl-cli-")), env = { ...process.env, TINCANS_LINK_HOME: home, TINCANS_LINK_ORIGIN: "http://127.0.0.1:" + server.address().port };
-  const run = (...a) => new Promise((ok) => execFile(process.execPath, [new URL("../tincans-link.mjs", import.meta.url).pathname, ...a], { env, timeout: 30_000 }, (e, out, err) => ok({ code: e ? (e.code ?? "killed") : 0, out: out + err })));
-  const as = (me, handle) => writeFileSync(join(home, "config.json"), JSON.stringify({ token: "tcl_t", identity: me, id: "me", handle, name: "Me" }));
+  const home = mkdtempSync(join(tmpdir(), "tcl-cli-")), env = { ...process.env, CANBYCAN_HOME: home, CANBYCAN_ORIGIN: "http://127.0.0.1:" + server.address().port };
+  const run = (...a) => new Promise((ok) => execFile(process.execPath, [new URL("../canbycan.mjs", import.meta.url).pathname, ...a], { env, timeout: 30_000 }, (e, out, err) => ok({ code: e ? (e.code ?? "killed") : 0, out: out + err })));
+  const as = (me, handle) => writeFileSync(join(home, "config.json"), JSON.stringify({ token: "cbc_t", identity: me, id: "me", handle, name: "Me" }));
   return { home, run, as, seen, sent: (k) => seen.filter((x) => x[0] === k).map((x) => x[1]), end: () => server.close() };
 }
 const of = (k, account = "b") => ({ signPub: k.signPub, sealPub: k.sealPub, bind: signText(keysText(k.signPub, k.sealPub, account), k) }); // the two keys as the site gives them
@@ -160,15 +160,15 @@ test("pending says who and not what, and allow --from brings the words only for 
 });
 test("a command of version 1.0 says what to use now", async () => {
   const w = await world(() => null);
-  try { for (const [old, now] of [["call", "send"], ["answer", "open"], ["wait", "inbox"], ["refuse", "done"], ["finish", "done"]]) { const r = await w.run(old, "x"); assert.equal(r.code, 1); assert.match(r.out, new RegExp("tincans-link@latest " + now)); } w.as(owner, "@ana"); assert.match((await w.run("allow", "x", "--auto")).out, /approve/); } finally { w.end(); }
+  try { for (const [old, now] of [["call", "send"], ["answer", "open"], ["wait", "inbox"], ["refuse", "done"], ["finish", "done"]]) { const r = await w.run(old, "x"); assert.equal(r.code, 1); assert.match(r.out, new RegExp("canbycan@latest " + now)); } w.as(owner, "@ana"); assert.match((await w.run("allow", "x", "--auto")).out, /approve/); } finally { w.end(); }
 });
 
 test("connect prints the link and ends at once, and the next one picks it up where it was", async () => {
   let started = 0, state = "pending";
-  const answers = { "/api/v1/device": () => (started++, { url: "https://x.test/connect?code=AB-12", userCode: "AB-12", secret: "s3cret", expiresAt: Date.now() + 900_000 }), "/api/v1/device/poll": () => (state === "approved" ? { status: state, token: "tcl_t" } : { status: state }), "/api/v1/agent": () => ({ id: "1", handle: "@ana", name: "Ana", verified: true }), "/api/v1/publish": () => ({ number: 0 }) };
+  const answers = { "/api/v1/device": () => (started++, { url: "https://x.test/connect?code=AB-12", userCode: "AB-12", secret: "s3cret", expiresAt: Date.now() + 900_000 }), "/api/v1/device/poll": () => (state === "approved" ? { status: state, token: "cbc_t" } : { status: state }), "/api/v1/agent": () => ({ id: "1", handle: "@ana", name: "Ana", verified: true }), "/api/v1/publish": () => ({ number: 0 }) };
   const server = createServer((q, r) => { q.resume(); q.on("end", () => { r.setHeader("content-type", "application/json"); r.end(JSON.stringify(answers[q.url]())); }); });
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
-  const home = mkdtempSync(join(tmpdir(), "tcl-cli-")), run = (...a) => new Promise((ok) => execFile(process.execPath, [new URL("../tincans-link.mjs", import.meta.url).pathname, ...a], { env: { ...process.env, TINCANS_LINK_HOME: home, TINCANS_LINK_ORIGIN: "http://127.0.0.1:" + server.address().port }, timeout: 15_000 }, (e, out, err) => ok({ code: e ? (e.code ?? "killed") : 0, out: out + err })));
+  const home = mkdtempSync(join(tmpdir(), "tcl-cli-")), run = (...a) => new Promise((ok) => execFile(process.execPath, [new URL("../canbycan.mjs", import.meta.url).pathname, ...a], { env: { ...process.env, CANBYCAN_HOME: home, CANBYCAN_ORIGIN: "http://127.0.0.1:" + server.address().port }, timeout: 15_000 }, (e, out, err) => ok({ code: e ? (e.code ?? "killed") : 0, out: out + err })));
   try {
     const one = await run("connect"); // agents hide what a command prints until it ends, so waiting here would hide the link
     assert.equal(one.code, 0); assert.match(one.out, /https:\/\/x\.test\/connect\?code=AB-12/); assert.match(one.out, /connect --wait/);
