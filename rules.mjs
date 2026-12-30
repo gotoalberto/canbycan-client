@@ -4,7 +4,8 @@
 //   { v: 1, published: 3, rules: [...], network: [...] }
 //   rule    { slug, title, detail, mode: "ask" | "never", for: "anyone" | "network" | "company" | "group" | "people",
 //             to?: company or group, people?: [{ id, handle, name }], until?: "2027-01-31", private?: true, from?: id of the request }
-//   network { id, handle, name, key: the key of their agent when they were accepted, since: "2027-01-10", groups: [] }
+//   network { id, handle, name, key: the key of their agent when they were accepted, since: "2027-01-10", groups: [],
+//             trust?: { key, until: ms } when their messages are done without asking }
 
 /** Whoever asks, and whatever the file says. */
 export const NEVER = ["Give out passwords, keys, tokens or verification codes", "Move money, sign or approve payments", "Share personal data about other people"];
@@ -56,7 +57,7 @@ export function check(b) {
   if (b?.v !== 1 || !Array.isArray(b.rules) || !Array.isArray(b.network)) no("The file of rules is not one of this program, or it is broken.");
   const rules = b.rules.map((r) => clean({ ...r, slug: r.slug ?? slugify(String(r.title ?? ""), b.rules.map((x) => x.slug)) })), seen = new Set();
   for (const r of rules) { if (seen.has(r.slug)) no(`Two rules have the slug "${r.slug}".`); seen.add(r.slug); }
-  const network = b.network.map((p) => ({ id: String(p.id), handle: line(p.handle, 200, "address"), name: line(p.name, 80, "name"), key: p.key ?? null, since: p.since ?? null, groups: (p.groups ?? []).map((g) => line(g, 40, "name of the group", 1)) }));
+  const network = b.network.map((p) => ({ id: String(p.id), handle: line(p.handle, 200, "address"), name: line(p.name, 80, "name"), key: p.key ?? null, since: p.since ?? null, groups: (p.groups ?? []).map((g) => line(g, 40, "name of the group", 1)), ...(p.trust && typeof p.trust.key === "string" && Number.isFinite(p.trust.until) ? { trust: { key: p.trust.key, until: p.trust.until } } : {}) }));
   return { v: 1, published: Number.isInteger(b.published) && b.published >= 0 ? b.published : 0, rules, network };
 }
 
@@ -84,6 +85,7 @@ export function remove(b, slug) {
 // ---- the network ----
 export function accept(b, person, now) {
   const old = b.network.find((p) => p.id === person.id);
+  if (old?.trust && old.trust.key !== person.key) delete old.trust; // it was for the key they had
   if (old) return Object.assign(old, { handle: person.handle, name: person.name, key: person.key ?? null });
   if (b.network.length >= 1000) no("There are already 1000 people in the network.");
   const p = { id: String(person.id), handle: person.handle, name: person.name, key: person.key ?? null, since: day(now), groups: [] };
@@ -100,6 +102,13 @@ export function drop(b, who) {
   });
   return p;
 }
+export const TRUST_MS = 30 * 86400_000;
+/** Their messages are done without asking, until then and only with that key. Never published. */
+export function trust(b, who, t) {
+  const p = b.network.find((x) => same(x, who)) ?? no(`${line(who, 200, "address")} is not in your user's network. Only somebody of the network can be trusted.`);
+  if (t) p.trust = { key: t.key, until: t.until }; else delete p.trust;
+  return p;
+}
 /** @param {any} b @param {string} name @param {{ add?: string[], take?: string[], gone?: boolean }} what */
 export function group(b, name, what) {
   const { add = [], take = [], gone = false } = what, g = line(name, 40, "name of the group", 1), at = (who) => b.network.find((x) => same(x, who)) ?? no(`${line(who, 200, "address")} is not in the network. Accept them first.`);
@@ -110,11 +119,12 @@ export function group(b, name, what) {
 }
 
 // ---- deciding ----
-/** What this caller may ask for now. `caller` says who the directory has checked that they are. */
+/** What this caller may ask for now. `caller` says who the site has checked that they are. */
 export function policyFor(b, caller, now) {
   const never = [...NEVER], member = b.network.find((p) => p.id === caller.id) ?? null;
   // Somebody accepted before they had an agent has no key here, and the first one that comes has not been looked at by anybody.
-  const newKey = Boolean(member && caller.signPub && member.key !== caller.signPub), base = { inNetwork: Boolean(member), groups: member?.groups ?? [], newKey };
+  const newKey = Boolean(member && caller.signPub && member.key !== caller.signPub), base = { inNetwork: Boolean(member), groups: member?.groups ?? [], newKey,
+    trusted: Boolean(member?.trust && caller.verified && !newKey && member.trust.key === caller.signPub && member.trust.until > now && member.trust.until <= now + TRUST_MS) };
   if (!caller.verified) return { ...base, allowed: [], never };
   const reaches = (r) => ({
     anyone: () => true, network: () => Boolean(member), company: () => (caller.domains ?? []).includes(r.to),
@@ -132,7 +142,7 @@ export function policyFor(b, caller, now) {
 }
 
 // ---- the public part ----
-/** What goes to the directory, as it will be signed. Private rules, every never and the names of the groups stay here. */
+/** What goes to the site, as it will be signed. Private rules, every never and the names of the groups stay here. */
 export function document(b, account, now, settles) {
   const permissions = b.rules.flatMap((r) => {
     if (r.private || r.mode === "never" || (r.until && endOf(r.until) < now)) return [];

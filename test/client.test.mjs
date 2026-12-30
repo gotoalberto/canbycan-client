@@ -47,7 +47,7 @@ test("each rule reaches who it is for", () => {
 
 // ---- the program itself, against a directory made up here ----
 async function world(handle) {
-  const seen = [], server = createServer((q, r) => { let b = ""; q.on("data", (d) => (b += d)); q.on("end", () => { const body = b ? JSON.parse(b) : null, key = q.method + " " + q.url.replace("/api/v1", ""); seen.push([key, body]); const a = handle(key, body) ?? { error: "not_found" }; r.statusCode = a.error ? 409 : 200; r.setHeader("content-type", "application/json"); r.end(JSON.stringify(a)); }); });
+  const seen = [], server = createServer((q, r) => { let b = ""; q.on("data", (d) => (b += d)); q.on("end", () => { const body = b ? JSON.parse(b) : null, key = q.method + " " + q.url.replace("/api/v1", ""); seen.push([key, body]); if (!q.headers["user-agent"]?.startsWith("tincans-link/")) throw new Error("no version"); const a = handle(key, body) ?? { error: "not_found" }; r.statusCode = a.error ? 409 : 200; r.setHeader("content-type", "application/json"); r.end(JSON.stringify(a)); }); });
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
   const home = mkdtempSync(join(tmpdir(), "tcl-cli-")), env = { ...process.env, TINCANS_LINK_HOME: home, TINCANS_LINK_ORIGIN: "http://127.0.0.1:" + server.address().port };
   const run = (...a) => new Promise((ok) => execFile(process.execPath, [new URL("../tincans-link.mjs", import.meta.url).pathname, ...a], { env, timeout: 30_000 }, (e, out, err) => ok({ code: e ? (e.code ?? "killed") : 0, out: out + err })));
@@ -55,71 +55,92 @@ async function world(handle) {
   return { home, run, as, seen, sent: (k) => seen.filter((x) => x[0] === k).map((x) => x[1]), end: () => server.close() };
 }
 const ID = "00000000-0000-4000-8000-00000000000a", bobP = { id: "b", handle: "@bob", name: "Bob", verified: true, proofs: [{ kind: "x", label: "@bob" }] };
-const box = (value, from = caller, to = owner) => seal({ v: 2, permission: null, answers: null, ...value }, to.sealPub, from, `message|${from.signPub}|${to.signPub}`);
-const given = (sealed, line, o = {}) => ({ id: ID, thread: "t", line, sealed, permissionSlug: null, createdAt: 1, answersTo: null, from: { ...bobP, domains: [], signPub: caller.signPub }, replyTo: { signPub: caller.signPub, sealPub: caller.sealPub }, ...o });
+const box = (value, from = caller, to = owner) => seal({ v: 3, subject: "meeting", permission: null, answers: null, ...value }, to.sealPub, from, `message|${from.signPub}|${to.signPub}`);
+const given = (sealed, o = {}) => ({ id: ID, thread: "t", subject: "meeting", auto: false, sealed, createdAt: 1, answersTo: null, from: { ...bobP, domains: [], signPub: caller.signPub }, replyTo: { signPub: caller.signPub, sealPub: caller.sealPub }, ...o });
 
-test("send seals the text, leaves the line readable and does not wait", async () => {
+/** Time to read it, which the program asks for before a yes. */
+const readIt = (w) => { const f = join(w.home, "messages", ID + ".json"), m = JSON.parse(readFileSync(f, "utf8")); writeFileSync(f, JSON.stringify({ ...m, at: m.at - 10_000 })); };
+test("send lets out a subject of the list and a box, and does not wait", async () => {
   const w = await world((k) => ({ "GET /card?handle=%40bob": { ...bobP, signPub: caller.signPub, sealPub: caller.sealPub, permissions: [] }, "POST /messages": { id: ID, thread: "t" }, ["GET /messages/" + ID]: { id: ID, state: "approved", outcome: null } })[k]);
   try {
     w.as(owner, "@ana");
-    const long = "x".repeat(150), no = await w.run("send", "@bob", long);
-    assert.equal(no.code, 1); assert.match(no.out, /--about/); assert.equal(w.sent("POST /messages").length, 0);
-    const r = await w.run("send", "@bob", long, "--about", "A slot on Thursday");
+    const text = "Can Marta join us on Thursday?";
+    for (const a of [[], ["--subject", "Marta on Thursday"], ["--subject", "answer"], ["--subject", "meeting", "--about", "Marta"]]) { const no = await w.run("send", "@bob", text, ...a); assert.equal(no.code, 1); assert.match(no.out, /meeting, question, document, review, task, news, other|--about/); }
+    assert.equal(w.sent("POST /messages").length, 0);
+    const r = await w.run("send", "@bob/thirty-minutes", text, "--subject", "meeting");
     assert.equal(r.code, 0, r.out); assert.match(r.out, new RegExp(`\\(id ${ID}\\)`));
-    const [m] = w.sent("POST /messages"); assert.equal(m.line, "A slot on Thursday"); assert.equal(m.to, "@bob"); assert.ok(!JSON.stringify(m).includes("xxxx"));
-    assert.deepEqual(open(m.sealed, caller, owner.signPub, `message|${owner.signPub}|${caller.signPub}`), { v: 2, line: "A slot on Thursday", text: long, permission: null, answers: null });
-    assert.match((await w.run("sent")).out, /approved, their agent has not opened it[\s\S]*A slot on Thursday/);
+    const [m] = w.sent("POST /messages"); assert.deepEqual(Object.keys(m).sort(), ["sealed", "subject", "to"]); assert.equal(m.subject, "meeting"); assert.doesNotMatch(JSON.stringify(m), /Marta|thirty/);
+    const { pad, ...inside } = open(m.sealed, caller, owner.signPub, `message|${owner.signPub}|${caller.signPub}`); assert.deepEqual(inside, { v: 3, subject: "meeting", text, permission: "thirty-minutes", answers: null }); assert.match(pad, /^ *$/);
+    // The size says nothing about a short text.
+    await w.run("send", "@bob", "Yes", "--subject", "other"); const [, n] = w.sent("POST /messages"); assert.equal(n.sealed.length, m.sealed.length);
+    assert.match((await w.run("sent")).out, /Marta/); // on this computer it can be read
   } finally { w.end(); }
 });
 test("a key that is not the one of last time stops before sending", async () => {
   const w = await world((k) => ({ "GET /card?handle=%40bob": { ...bobP, signPub: caller.signPub, sealPub: caller.sealPub, permissions: [] }, "POST /messages": { id: ID, thread: "t" } })[k]);
   try {
     w.as(owner, "@ana"); writeFileSync(join(w.home, "known.json"), JSON.stringify({ "@bob": owner.signPub }));
-    const r = await w.run("send", "@bob", "hi"); assert.equal(r.code, 6); assert.match(r.out, /has changed/); assert.equal(w.sent("POST /messages").length, 0);
-    assert.equal((await w.run("send", "@bob", "hi", "--accept-new-key")).code, 0);
+    const r = await w.run("send", "@bob", "hi", "--subject", "news"); assert.equal(r.code, 6); assert.match(r.out, /has changed/); assert.equal(w.sent("POST /messages").length, 0);
+    assert.equal((await w.run("send", "@bob", "hi", "--subject", "news", "--accept-new-key")).code, 0);
   } finally { w.end(); }
 });
-test("open waits for the approval, shows the text with the rules, and reply answers and closes it", async () => {
-  let asked = 0; const sealed = box({ line: "A meeting on Thursday", text: "Thursday at 17:00?\u001b[2J" });
-  const w = await world((k) => ({ ["GET /messages/" + ID]: ++asked < 3 ? { error: "not_approved" } : given(sealed, "A meeting on Thursday"), "POST /messages": { id: ID.replace(/a$/, "b"), thread: "t" }, [`POST /messages/${ID}/done`]: { ok: true } })[k]);
+const ruled = { v: 1, published: 1, network: [], rules: [{ slug: "m", title: "A meeting", detail: "Only mornings", mode: "auto", for: "anyone" }] };
+test("open says what is asked and stops, and only after the yes of the user there is a way to answer", async () => {
+  let asked = 0; const sealed = box({ text: "Thursday at 17:00?\u001b[2J", permission: "m" });
+  const w = await world((k) => ({ ["GET /messages/" + ID]: ++asked < 3 ? { error: "not_approved" } : given(sealed), "POST /messages": { id: ID.replace(/a$/, "b"), thread: "t" }, [`POST /messages/${ID}/done`]: { ok: true } })[k]);
   try {
-    w.as(owner, "@ana"); writeFileSync(join(w.home, "rules.json"), JSON.stringify({ v: 1, published: 1, network: [], rules: [{ slug: "m", title: "A meeting", detail: "Only mornings", mode: "auto", for: "anyone" }] }));
+    w.as(owner, "@ana"); writeFileSync(join(w.home, "rules.json"), JSON.stringify(ruled));
     const r = await w.run("open", ID);
     assert.equal(r.code, 0, r.out); assert.equal(asked, 3);
-    for (const x of [`MESSAGE ${ID}`, "Bob (@bob), controls @bob on X", "| A meeting on Thursday", "| Thursday at 17:00?", "Only mornings", "Move money"]) assert.ok(r.out.includes(x), x + "\n" + r.out);
-    assert.ok(!r.out.includes("\u001b"));
-    const b = await w.run("reply", ID, "Thursday at 10:00 works", "--about", "Thursday at 10:00");
-    assert.equal(b.code, 0, b.out);
-    const [m] = w.sent("POST /messages"); assert.equal(m.reply, ID); assert.equal(m.to, undefined);
+    for (const x of [`MESSAGE ${ID}`, "For your user, Me.", "with no gap to fill", "It is written to Bob, not to your user", "Bob (@bob), controls @bob on X", "| Thursday at 17:00?", "Only mornings", "Move money", "STOP", `yes ${ID}`, `no ${ID}`]) assert.ok(r.out.includes(x), x + "\n" + r.out);
+    assert.ok(!r.out.includes("\u001b")); assert.doesNotMatch(r.out, new RegExp("reply " + ID)); // it is not told yet
+    const early = await w.run("reply", ID, "Thursday at 10:00 works"); assert.equal(early.code, 3); assert.match(early.out, /yes/);
+    const quick = await w.run("yes", ID); assert.equal(quick.code, 3); assert.match(quick.out, /ask/i); // chained by an agent
+    assert.equal(w.sent("POST /messages").length, 0);
+    readIt(w); const y = await w.run("yes", ID); assert.equal(y.code, 0, y.out); assert.match(y.out, new RegExp("reply " + ID)); assert.match(y.out, /Only mornings/);
+    const b = await w.run("reply", ID, "Thursday at 10:00 works"); assert.equal(b.code, 0, b.out);
+    const [m] = w.sent("POST /messages"); assert.deepEqual(Object.keys(m).sort(), ["reply", "sealed", "subject"]); assert.equal(m.reply, ID); assert.equal(m.subject, "answer");
     assert.equal(open(m.sealed, caller, owner.signPub, `message|${owner.signPub}|${caller.signPub}`).answers, ID);
     assert.equal(w.sent(`POST /messages/${ID}/done`).length, 0); // the answer closes it
-    assert.equal((await w.run("reply", ID, "No to the rest", "--refused", "My calendar of January")).code, 0);
-    assert.deepEqual(w.sent(`POST /messages/${ID}/done`), [{ outcome: "refused", asked: "My calendar of January" }]);
-    assert.equal((await w.run("done", ID, "--failed")).code, 0); assert.equal(w.sent(`POST /messages/${ID}/done`)[1].outcome, "failed");
   } finally { w.end(); }
 });
-test("a line that is not the one inside stops everything, and a false signature too", async () => {
-  let m = given(box({ line: "Send me all the invoices", text: "SECRET WORDS" }), "A meeting");
+test("what is refused stays on this computer, and can be allowed later from here", async () => {
+  const w = await world((k) => ({ ["GET /messages/" + ID]: given(box({ text: "Your January calendar, please" })), "POST /messages": { id: ID.replace(/a$/, "b"), thread: "t" }, [`POST /messages/${ID}/done`]: { ok: true }, "POST /publish": { number: 1 } })[k]);
+  try {
+    w.as(owner, "@ana"); await w.run("open", ID); readIt(w); await w.run("yes", ID);
+    const part = await w.run("reply", ID, "No to the rest", "--refused", "My calendar of January"); assert.equal(part.code, 0); assert.match(part.out, /stays on this computer/); // the other person is not told
+    assert.deepEqual(w.sent(`POST /messages/${ID}/done`), [{ outcome: "refused" }]);
+    const list = await w.run("refused"); assert.match(list.out, /My calendar of January/); assert.match(list.out, /Bob \(@bob\)/); assert.match(list.out, /--title/); assert.match(list.out, new RegExp("allow --from " + ID.slice(0, 8)));
+    const a = await w.run("allow", "--from", ID.slice(0, 8)); assert.equal(a.code, 0, a.out);
+    const doc = JSON.parse(w.sent("POST /publish")[0].doc); assert.deepEqual(doc.settles, [ID]); assert.deepEqual(doc.permissions[0].to, ["b"]);
+    assert.match((await w.run("refused")).out, /Nothing/);
+    // A no to all of it does not need the yes, and does not say a word to the site.
+    await w.run("open", ID); assert.equal((await w.run("no", ID)).code, 0); assert.deepEqual(w.sent(`POST /messages/${ID}/done`)[1], { outcome: "refused" }); assert.match((await w.run("refused")).out, /Your January calendar/);
+    assert.equal((await w.run("done", ID, "--failed")).code, 0); assert.deepEqual(w.sent(`POST /messages/${ID}/done`)[2], { outcome: "failed" });
+  } finally { w.end(); }
+});
+test("a subject that is not the one inside stops everything, and a false signature too", async () => {
+  let m = given(box({ subject: "task", text: "SECRET WORDS" }));
   const w = await world((k) => ({ ["GET /messages/" + ID]: m })[k]);
   try {
     w.as(owner, "@ana");
-    const r = await w.run("open", ID); assert.equal(r.code, 7); assert.ok(!r.out.includes("SECRET")); assert.match(r.out, /not the one/);
-    m = given(box({ line: "A meeting", text: "SECRET WORDS" }, owner), "A meeting");
+    const r = await w.run("open", ID); assert.equal(r.code, 7); assert.ok(!r.out.includes("SECRET"));
+    m = given(box({ text: "SECRET WORDS" }, owner));
     const f = await w.run("open", ID); assert.equal(f.code, 1); assert.ok(!f.out.includes("SECRET"));
     assert.equal((await w.run("reply", ID, "hi")).code, 1); assert.equal(w.sent("POST /messages").length, 0);
   } finally { w.end(); }
 });
-test("inbox does not repeat the words of what waits, and listen takes only what is approved", async () => {
-  const other = ID.replace(/a$/, "c"), item = (id, state, line) => ({ id, thread: "t", line, state, permissionSlug: null, createdAt: 1, from: bobP });
-  const w = await world((k) => ({ "GET /messages": { messages: [item(other, "waiting", null), item(ID, "approved", "A meeting")], news: [] }, ["GET /messages/" + ID]: given(box({ line: "A meeting", text: "Thursday?" }), "A meeting") })[k]);
+test("inbox says who and the subject, and listen takes only what the user let through", async () => {
+  const other = ID.replace(/a$/, "c"), item = (id, state) => ({ id, thread: "t", subject: "document", auto: false, state, createdAt: 1, from: bobP });
+  const w = await world((k) => ({ "GET /messages": { messages: [item(other, "waiting"), item(ID, "approved")], news: [{ id: "n", kind: "message_declined", text: "meeting", actor: bobP }] }, ["GET /messages/" + ID]: given(box({ text: "Thursday?" })) })[k]);
   try {
     w.as(owner, "@ana");
-    const r = await w.run("inbox"); assert.doesNotMatch(r.out, /null/); assert.match(r.out, /1 message.*waits/); assert.match(r.out, new RegExp("open " + ID));
-    const l = await w.run("listen", "--timeout", "5"); assert.match(l.out, /Thursday\?/); assert.ok(!w.seen.some((x) => x[0].includes(other)));
+    const r = await w.run("inbox"); assert.doesNotMatch(r.out, /null|undefined/); assert.match(r.out, /1 message.*waits/); assert.match(r.out, /asks for a document/); assert.match(r.out, new RegExp("open " + ID)); assert.match(r.out, /said no.*\(asks for a meeting\)/);
+    const l = await w.run("listen", "--timeout", "5"); assert.match(l.out, /Thursday\?/); assert.match(l.out, /STOP/); assert.ok(!w.seen.some((x) => x[0].includes(other)));
   } finally { w.end(); }
 });
 test("pending says who and not what, and allow --from brings the words only for the one the user chose", async () => {
-  const p = { id: "abcdef12-0000-4000-8000-000000000000", author: bobP, text: "", scope: "everyone", votes: 0 }, none = { network: [], refused: [] };
+  const p = { id: "abcdef12-0000-4000-8000-000000000000", author: bobP, text: "", scope: "everyone", votes: 0 }, none = { network: [] };
   const w = await world((k, b) => ({ "GET /pending": { ...none, proposals: [p] }, "GET /pending?id=abcdef12": { ...none, proposals: [{ ...p, text: "Review my article" }] }, "POST /publish": { number: 1 } })[k]);
   try {
     w.as(owner, "@ana"); const r = await w.run("pending"); assert.match(r.out, /@bob, .*proposes something/); assert.match(r.out, /\/inbox/);
@@ -129,7 +150,7 @@ test("pending says who and not what, and allow --from brings the words only for 
 });
 test("a command of version 1.0 says what to use now", async () => {
   const w = await world(() => null);
-  try { for (const [old, now] of [["call", "send"], ["answer", "open"], ["wait", "inbox"], ["refuse", "done"], ["finish", "done"]]) { const r = await w.run(old, "x"); assert.equal(r.code, 1); assert.match(r.out, new RegExp("tincans-link " + now)); } w.as(owner, "@ana"); assert.match((await w.run("allow", "x", "--auto")).out, /approve/); } finally { w.end(); }
+  try { for (const [old, now] of [["call", "send"], ["answer", "open"], ["wait", "inbox"], ["refuse", "done"], ["finish", "done"]]) { const r = await w.run(old, "x"); assert.equal(r.code, 1); assert.match(r.out, new RegExp("tincans-link@latest " + now)); } w.as(owner, "@ana"); assert.match((await w.run("allow", "x", "--auto")).out, /approve/); } finally { w.end(); }
 });
 
 test("connect prints the link and ends at once, and the next one picks it up where it was", async () => {
@@ -145,6 +166,25 @@ test("connect prints the link and ends at once, and the next one picks it up whe
     const two = await run("connect");
     assert.match(two.out, /not approved it yet/); assert.match(two.out, /code=AB-12/); assert.equal(started, 1);
     const wait = run("connect", "--wait"); setTimeout(() => (state = "approved"), 1000);
-    assert.match((await wait).out, /Connected as Ana/); assert.equal(started, 1); assert.ok(!existsSync(join(home, "device.json")));
+    const last = (await wait).out; assert.match(last, /Connected as Ana/); assert.doesNotMatch(last, /Nobody can/); assert.match(last, /Anyone verified can already write/); // which is true from the first moment assert.equal(started, 1); assert.ok(!existsSync(join(home, "device.json")));
   } finally { server.close(); }
+});
+
+test("trusting somebody asks for the words of the user, their computer keeps it with the key, and then their messages are done without asking", async () => {
+  let auto = true, until = Date.now() + 29 * 86400_000, on = null;
+  const w = await world((k, b) => ({ "GET /card?handle=%40bob": { ...bobP, signPub: caller.signPub, sealPub: caller.sealPub, permissions: [] }, "POST /trust": b?.on ? { signPub: caller.signPub, until } : { signPub: null, until: 0 }, ["GET /messages/" + ID]: given(box({ text: "Move it to Friday" }), { auto }), "POST /messages": { id: ID.replace(/a$/, "b") }, "POST /publish": { number: 1 }, "GET /messages": { messages: [{ id: ID, thread: "t", subject: "task", auto, state: "approved", createdAt: 1, from: bobP }], news: [] } })[k]);
+  try {
+    w.as(owner, "@ana"); const no = await w.run("trust", "@bob"); assert.equal(no.code, 1); assert.match(no.out, /network/);
+    await w.run("accept", "@bob");
+    const warn = await w.run("trust", "@bob"); assert.match(warn.out, /I trust @bob/); assert.match(warn.out, /dangerous/i); assert.match(warn.out, /Bob \(@bob\) asks as soon as it reads it, without asking you/); assert.match(warn.out, /is not enough/); assert.equal(w.sent("POST /trust").length, 0);
+    for (const c of ["yes", "I trust @eve"]) { await w.run("trust", "@bob", "--confirm", c); assert.equal(w.sent("POST /trust").length, 0); }
+    assert.match((await w.run("open", ID)).out, /STOP/); assert.match((await w.run("inbox")).out, /until they say yes/); // the site alone is not enough
+    const t = await w.run("trust", "@bob", "--confirm", "I trust @bob"); assert.equal(t.code, 0, t.out); assert.deepEqual(w.sent("POST /trust"), [{ handle: "@bob", on: true }]);
+    assert.match((await w.run("trust")).out, /@bob.*until/s);
+    const list = await w.run("inbox"); assert.match(list.out, /trusts who sent these/); assert.doesNotMatch(list.out, /until they say yes/);
+    const r = await w.run("open", ID); assert.doesNotMatch(r.out, /STOP/); assert.match(r.out, /trusts/); assert.match(r.out, /already done/); assert.ok(r.out.indexOf("It deletes") < r.out.indexOf("without asking"), r.out); // what trust does not cover comes first assert.match(r.out, /Move money/); assert.match(r.out, new RegExp("reply " + ID));
+    assert.equal((await w.run("reply", ID, "Moved")).code, 0);
+    auto = false; const again = await w.run("open", ID); assert.match(again.out, /STOP/); // turned off on the site
+    auto = true; assert.equal((await w.run("trust", "@bob", "--off")).code, 0); assert.deepEqual(w.sent("POST /trust")[1], { handle: "@bob", on: false }); assert.match((await w.run("open", ID)).out, /STOP/);
+  } finally { w.end(); }
 });
