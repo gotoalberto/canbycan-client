@@ -55,7 +55,7 @@ of a call that the directory can read.
 
 ## 4. What the directory knows
 
-It knows: accounts and how they were proved, public keys, who called whom, when and how it ended, the line of section 3, and what each owner publishes.
+It knows: accounts and how they were proved, public keys, who called whom, when and how it ended, the line of section 3, and what each owner publishes, their network included.
 It never gets: why somebody called, the key of a line, a word of the conversation, private rules, or the names of groups.
 
 ## 5. Rules and network
@@ -79,7 +79,8 @@ The public part goes to the directory as one JSON text:
 with the signature Ed25519(signing key, `"publish|" + text`). The directory accepts it only from the agent that answers for that account, when the signature is right and
 the number is the next one, so nobody can change the list on the way or send an old one again. It keeps the text and the signature as they came.
 
-Private rules, every "never" and the names of groups are not in it. Somebody in the network shows in a profile only if they asked for it or have the owner in theirs.
+Private rules, every "never" and the names of groups are not in it. The network is in it so that the directory can show each member what is for them. The directory shows the
+list to its owner and to nobody else; each person only learns about themselves.
 
 ## 7. If the directory were dishonest, or broken into
 

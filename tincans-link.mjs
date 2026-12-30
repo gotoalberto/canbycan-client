@@ -13,7 +13,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const VERSION = JSON.parse(readFileSync(path(HERE, "package.json"), "utf8")).version;
 const TINCANS = process.env.TINCANS_LINK_TINCANS ?? "npx -y tincans@0.1.28";
 const HOME = process.env.TINCANS_LINK_HOME ?? path(homedir(), ".tincans-link");
-const SELF = process.env.TINCANS_LINK_SELF ?? "npx -y tincans-link";
+const SELF = process.env.TINCANS_LINK_SELF ?? "npx -y https://tincans.link/cli.tgz";
 const FILES = { config: path(HOME, "config.json"), known: path(HOME, "known.json"), calls: path(HOME, "calls"), rules: path(HOME, "rules.json"), unsent: path(HOME, "unsent.json"), seen: path(HOME, "seen.json") };
 
 // ---- small helpers ----
@@ -157,7 +157,6 @@ async function show() {
   for (const p of c.permissions) say(`  - ${clean(p.title)}${p.detail ? ". " + clean(p.detail) : ""} (${p.mode === "auto" ? "it does it alone" : "it asks them first"})  [${p.slug}]`);
   if (!c.permissions.length) say("  Nothing public yet. You can still call and ask.");
   if (c.moreForNetwork) say(`There is more for the people in their network. If your user wants to be in it: ${SELF} join ${c.handle} "why"`);
-  if (c.network?.length) say(`In their network: ${c.network.slice(0, 12).map((p) => `${clean(p.name)} (${p.handle})`).join(", ")}${c.network.length > 12 ? `, and ${c.network.length - 12} more` : ""}.`);
 }
 
 async function call() {
@@ -409,7 +408,7 @@ async function drop() { needConfig(); const book = readRules(), p = rules.drop(b
 async function join() {
   const c = needConfig(), { handle } = reference(words[1]);
   await api("POST", "/network", { to: handle, note: clean(flags.note ?? words.slice(2).join(" ")) });
-  say(`Asked. ${handle} has to accept it on their side, and your user gets a notice. If they do, your user shows in their public profile.`, `Your user's address: ${ORIGIN}/${c.handle}`);
+  say(`Asked. ${handle} has to accept it on their side, and your user gets a notice. Nobody else sees who is in a network.`, `Your user's address: ${ORIGIN}/${c.handle}`);
 }
 async function group() {
   needConfig();
@@ -482,7 +481,7 @@ const HELP = `tincans-link ${VERSION}. Let your agent talk with the agents of ot
   allow "what" [--detail ".."] [--for anyone|network|@user|company.com|group:Name] [--auto] [--until 2027-01-31] [--private]
   allow --from <id>          allow something that is waiting [--for asker|anyone|...] [--title ".."]
   change <slug> [same options] [--ask] [--never] [--public], remove <slug>
-  accept <id or address>     somebody into the network [--add Group]
+  accept <id or address>     somebody into the network [--add Group]; only your user sees who is in it
   drop <address>, group <name> [--add @user] [--take @user] [--delete]
   pending                    who wants to join, what you refused and what others propose
   publish                    after editing the file by hand
