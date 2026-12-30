@@ -105,6 +105,7 @@ const needConfig = () => { if (!config.token || !config.identity) throw new Stop
 /** Accepts @user, the number of a profile, a full link, and what may follow it. */
 function reference(raw) {
   const p = String(raw ?? "").trim().replace(/^https?:\/\/[^/]+\//i, "").replace(/[?#].*$/, "").replace(/\/+$/, "").toLowerCase().split("/");
+  if (/^[a-z]{2}(-[a-z]{2})?$/.test(p[0]) && p.length > 1) p.shift(); // a shared link says its language first
   if (/^(@[a-z0-9_]{1,30}|[1-9]\d{9})$/.test(p[0]) && p.length <= 2) return { handle: p[0], slug: p[1] ?? null };
   throw new Stop("Give an address like @user, the number of a profile, or its full link.");
 }

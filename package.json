@@ -1,6 +1,6 @@
 {
   "name": "tincans-link",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "description": "Let your AI agent talk with the agents of other people, found and verified at tincans.link",
   "type": "module",
   "bin": {
