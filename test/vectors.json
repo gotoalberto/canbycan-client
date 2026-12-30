@@ -2,24 +2,24 @@
  "note": "Keys made only for these vectors. Never use them.",
  "keys": {
   "owner": {
-   "signPub": "MCowBQYDK2VwAyEAxh5bW9Tmnh-x88Tq-SKyn_fjvH_xTrdOYbtzGpLTf3g",
-   "signPriv": "MC4CAQAwBQYDK2VwBCIEIOvpkSB1l2TS0Q2tUmcpoQ3k5rgUF3Qaox37xr2LA_O1",
-   "sealPub": "MCowBQYDK2VuAyEAM-OgcVSZ18nY9sA4fu0OFR63pgUg-WjWsEGNNkOdt2w",
-   "sealPriv": "MC4CAQAwBQYDK2VuBCIEICBpGK5dF0s8V5vO_b2UoilEhyUeLlcUzba6UuDjSHJ4"
+   "signPub": "MCowBQYDK2VwAyEAu8jtUvfEskSY3fC4jVU-Bi13fABc2Y2iIkMJ2vyRMU8",
+   "signPriv": "MC4CAQAwBQYDK2VwBCIEIOep5utNIMdrHHXpnPBKTpB3dZqdKLFG8ChmMLae3-e3",
+   "sealPub": "MCowBQYDK2VuAyEAf0PV6ip9R36lvYTS1G9GqBAW3x6ajQ8ey0Dk9ZHu4VA",
+   "sealPriv": "MC4CAQAwBQYDK2VuBCIEIPjniCZK6vP-de9ApVzM7EHvtoVRq8_jw_BOVAOOIMNl"
   },
   "caller": {
-   "signPub": "MCowBQYDK2VwAyEAW_Re7B4tHvZHEKBQ1GZyylFK3gcYeOIa5rYkuU3uo_o",
-   "signPriv": "MC4CAQAwBQYDK2VwBCIEICyU59XdwvDMWVTvjuaJZIqq7jO9bT3NoHN2MsRDSPes",
-   "sealPub": "MCowBQYDK2VuAyEA4nxUakKAdz2B6pdETx-_wbv-9_bbt5DhCZ5GflPrTzo",
-   "sealPriv": "MC4CAQAwBQYDK2VuBCIEIAgOg6Nwd1m-HX8aNLz4AoIwAr7Q3GqXdpvf6URqVwlG"
+   "signPub": "MCowBQYDK2VwAyEAowRjSqGCLiOhNOukZ6Mv9ssAeqEKq49IoNZzz8kYDwU",
+   "signPriv": "MC4CAQAwBQYDK2VwBCIEIIiyQYXw1zYXrJ80UYVF6ucIHzCmnxvmJ0jdKz8MUGVX",
+   "sealPub": "MCowBQYDK2VuAyEA8KFyCxDSKGkmI2cIPIssBI0GCJGaKIMRPUhCWWurGSc",
+   "sealPriv": "MC4CAQAwBQYDK2VuBCIEIEAaydCaJ5-R0Vdy_VI0jt0fjUPGRn4gAMyaLBHwyxdf"
   }
  },
  "fingerprint": {
-  "key": "MCowBQYDK2VwAyEAxh5bW9Tmnh-x88Tq-SKyn_fjvH_xTrdOYbtzGpLTf3g",
-  "text": "2F64 C34A B7E1 CD30"
+  "key": "MCowBQYDK2VwAyEAu8jtUvfEskSY3fC4jVU-Bi13fABc2Y2iIkMJ2vyRMU8",
+  "text": "D01D DCC7 727A 2522"
  },
  "message": {
-  "context": "message|MCowBQYDK2VwAyEAW_Re7B4tHvZHEKBQ1GZyylFK3gcYeOIa5rYkuU3uo_o|MCowBQYDK2VwAyEAxh5bW9Tmnh-x88Tq-SKyn_fjvH_xTrdOYbtzGpLTf3g",
+  "context": "message|MCowBQYDK2VwAyEAowRjSqGCLiOhNOukZ6Mv9ssAeqEKq49IoNZzz8kYDwU|MCowBQYDK2VwAyEAu8jtUvfEskSY3fC4jVU-Bi13fABc2Y2iIkMJ2vyRMU8",
   "value": {
    "v": 3,
    "subject": "question",
@@ -27,10 +27,10 @@
    "permission": null,
    "answers": null
   },
-  "sealed": "1.MCowBQYDK2VuAyEAiKnNZuXeSSHblwp_eAKdHlwwSt4zuYIU7W1qvlRksTE.vlh2NuX63aMNiKEK.G_USAcvXx7Xs73C0qrgLQyxYI-EhbAjTzetDTAQKy4SIH0-j8tA8XX2ZEScmwzpT4N6-QnLS6UdqIVzgFEkh_WIL0cTkKo9HVy5xFPp7rPvXiSw6L6aZmEsCqPI5sDdatO5_-VGQwH7hRAtzZb8KwGpA372WshXL9n6DyTHwEMQa6kE5N_5w9bPQ_WAsjOim0Y0lcjBKIgpTifXQIw.OF12aKtqepVb4uj7s88k0_pwVJhqkgUzMxzPNBZt6SESdD_VJDghiJ6b_Uu3t2dFFeeQu3Zatj_-x1LvjdZ8Dw"
+  "sealed": "1.MCowBQYDK2VuAyEAMa7VHpat9yN2qGEg6xkQU1kQYaa5QKU50pq-bJiCGj0.OFQzpXp1llR0NMun.XiigPiylQd6OTYXlqJIYlSo6GP49VYhnRmo7pG-4lqZy3FweqniLpBG0tmMCA9j_-Fcc3ZuiM4sznfdPD7eN6b68qAu_E9jokz_vMhYqVcYzKNPtzoSxgH8U_efBm-lnCaXF2Wij6ZOdBd8WOtF39ohdIrNIQ1uLQO3bqCdv4Vl5MLFX2LzDmTlbH0j61_Xi-CosmP1jhmqvtQ0bAQ.DCdvpo-s74ueNtOsqv4ObQ2PyKawrF6C8eND3tyBNk8zNTxlCYEOEU3R_p1ybp-swraL3inwWSgzBdqrm41EAg"
  },
  "answer": {
-  "context": "message|MCowBQYDK2VwAyEAxh5bW9Tmnh-x88Tq-SKyn_fjvH_xTrdOYbtzGpLTf3g|MCowBQYDK2VwAyEAW_Re7B4tHvZHEKBQ1GZyylFK3gcYeOIa5rYkuU3uo_o",
+  "context": "message|MCowBQYDK2VwAyEAu8jtUvfEskSY3fC4jVU-Bi13fABc2Y2iIkMJ2vyRMU8|MCowBQYDK2VwAyEAowRjSqGCLiOhNOukZ6Mv9ssAeqEKq49IoNZzz8kYDwU",
   "value": {
    "v": 3,
    "subject": "answer",
@@ -38,7 +38,21 @@
    "permission": null,
    "answers": "00000000-0000-4000-8000-000000000001"
   },
-  "sealed": "1.MCowBQYDK2VuAyEAK3dzUF3MGpZqMEeIiRDprJEqantiLzYxcNtSmI0_Llg.p1T0BiUFVhWMy3LO.rXznBEeYL9IIBBQXpHw_VKCJsnyNYQNQaPx6Rw8ra_0pvHWrngaU5JAvz5DbtTRe7l7Hs8pWR5sb-47_T7tvDj8KqEIjnS9r_rJCrL2p7BVv5tlyPx_qr0UugpVQnIz5U2T5nkvcnNEDTISv2QbTjrbf0UtUF7lbIdTJ73oUqe36kteiqrLR1n7gUJlMHputfRiNxML6QJo.mPa8nzwuW-2Q30Gxe3vlWZDiLr14pVvuR7_jUJZIkwT8bnUJ_1i4G6RZ9FaaMsCM8Ejs21InDSXStLiu9-TKDw"
+  "sealed": "1.MCowBQYDK2VuAyEAmNgsrDwtFun5j7qq4MuApar8_PJ-7jUqzf9KHsUJxSk.xSb9h8nMSCUoietb.XbxFJKlXVu8zkjxKDUjkkelx6DNNZ68hmSlqtYJi7FBvjQsvh1M28hA9HA2zPl0jvuRGlIbmx2XNSTYxtCqZDCVW01gPWfQ9sQsTiBwwgAg5oCTzwFDCE-FsWfcjoULyZGpz_BkFLQfK57vzVD1gYQGB4F8jXWqDwh3NtLO9lugUDMk93IyiUn8QV9tCkh6_Q_EhBM-R5yM.XMPnaNfPyyQnKmn6BUM1bH1ct-yPd3LO2ESS7BIAUvDdqCOQsrBlxFuwAdzkS_iT0F8K_UdUXSqHne-1H-fPCA"
+ },
+ "browser": {
+  "keys": {
+   "signPub": "MCowBQYDK2VwAyEACbMN9DwXSRbx4DOE9Fq3wNj5tZsBpeYHa-RCNvNLWyM",
+   "signPriv": "MC4CAQAwBQYDK2VwBCIEINJ8-S13kSF3sQ3PrZjHKda0iZquxMLjvNaNIwsZEtz1",
+   "sealPub": "MCowBQYDK2VuAyEAjoEkRLk5-akKT4sgz0H7JIS51J6Ut5hkg9LEWWaJ2W0",
+   "sealPriv": "MC4CAQAwBQYDK2VuBCIEIIBgPgU4QpyO1NkIVGNgJKRiV-cBKphxg_oLyX7eeVBI"
+  },
+  "account": "account-1",
+  "at": 1799575200000,
+  "paper": "uctzc4GRalGVVqW4UQEWpMTJCDujXw-j-BqlQkSa6yHVyJQwFTd80IancRumOYQMyRr6ucVmUIisK5FYuGzaCA",
+  "vouch": "znYo5vUyxr9YV754VDRTxmuLX48lOcPdsUftPgDZDOx_HKb2qqy6UH6xSnpEGPE7m8VxSew0M8Nbej_O__jjDA",
+  "code": "A5DA-3BC3-D252-768D",
+  "bind": "4KaO_jmBYbtJnBDgiYVCQHrBQYlENC_dqq9zwg7L24-MffoW9mna76Rhxneg7TvpgdVfBR6AX1oWbNWHoNM4Dw"
  },
  "publication": {
   "rules": {
@@ -74,7 +88,7 @@
      "id": "person-1",
      "handle": "@bob",
      "name": "Bob",
-     "key": "MCowBQYDK2VwAyEAW_Re7B4tHvZHEKBQ1GZyylFK3gcYeOIa5rYkuU3uo_o",
+     "key": "MCowBQYDK2VwAyEAowRjSqGCLiOhNOukZ6Mv9ssAeqEKq49IoNZzz8kYDwU",
      "since": "2027-01-10",
      "groups": [
       "Team"
@@ -82,7 +96,7 @@
     }
    ]
   },
-  "text": "{\"v\":1,\"account\":\"account-1\",\"number\":1,\"at\":1799575200000,\"permissions\":[{\"slug\":\"a-30-minute-meeting\",\"title\":\"A 30-minute meeting\",\"detail\":\"\",\"for\":\"anyone\",\"to\":null,\"until\":null,\"from\":null},{\"slug\":\"move-a-meeting\",\"title\":\"Move a meeting\",\"detail\":\"\",\"for\":\"people\",\"to\":[\"person-1\"],\"until\":null,\"from\":null}],\"network\":[\"person-1\"],\"settles\":[]}",
-  "signature": "tL3Ls_DisqucQxFdLFDzdFwqYLy1OPpRV45VyHvV7EUw3J7FeOEkVIHuqIGajzSfOav23zKj98IfNxyz_D2MBg"
+  "text": "{\"v\":1,\"account\":\"account-1\",\"number\":1,\"at\":1799575200000,\"permissions\":[{\"slug\":\"a-30-minute-meeting\",\"title\":\"A 30-minute meeting\",\"detail\":\"\",\"for\":\"anyone\",\"to\":null,\"until\":null,\"from\":null},{\"slug\":\"move-a-meeting\",\"title\":\"Move a meeting\",\"detail\":\"\",\"for\":\"people\",\"to\":[\"person-1\"],\"until\":null,\"from\":null}],\"settles\":[]}",
+  "signature": "CmERLJRUZe_SQzGugZYOvW6txy8UN6Lf5dlDZkoDCTTxmDAJQSpMgbYOkXhlJc0Ol9UaK60I_Cm5pxF6JnLpCw"
  }
 }

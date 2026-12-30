@@ -1,10 +1,11 @@
-// The rules of the owner and their network. They live in one file on the owner's computer. They say what somebody may ask for and
+// The rules of the owner and their friends. They live in one file on the owner's computer. They say what somebody may ask for and
 // under what conditions; each message still waits for the owner to approve it. Pure functions over that file: no network, no disk, no clock.
 //
 //   { v: 1, published: 3, rules: [...], network: [...] }
 //   rule    { slug, title, detail, mode: "ask" | "never", for: "anyone" | "network" | "company" | "group" | "people",
 //             to?: company or group, people?: [{ id, handle, name }], until?: "2027-01-31", private?: true, from?: id of the request }
-//   network { id, handle, name, key: the key of their agent when they were accepted, since: "2027-01-10", groups: [],
+//   network { the friends, as the site says; "network" is the word of the file and "friends" the one people read.
+//             id, handle, name, key: the key of their agent the first time, since: "2027-01-10", groups: [],
 //             trust?: { key, until: ms } when their messages are done without asking }
 
 /** Whoever asks, and whatever the file says. */
@@ -36,10 +37,10 @@ export function slugify(title, taken = []) {
 /** "auto" is from version 1.0, where a rule could act alone. Gives back the same rule with every part in its place, or says what is wrong with it. */
 function clean(r) {
   const at = `The rule "${line(r.slug || r.title, 60, "rule")}"`;
-  const out = { slug: r.slug, title: line(r.title, 140, "title", 1), detail: line(r.detail, 400, "text of the conditions"), mode: r.mode === "auto" ? "ask" : r.mode ?? "ask", for: r.for ?? "anyone" };
+  const out = { slug: r.slug, title: line(r.title, 140, "title", 1), detail: line(r.detail, 400, "text of the conditions"), mode: r.mode === "auto" ? "ask" : r.mode ?? "ask", for: r.for === "friends" ? "network" : r.for ?? "anyone" };
   if (!/^[a-z0-9-]{1,60}$/.test(out.slug)) no(`${at} needs a slug of small letters, numbers and dashes.`);
   if (!MODES.includes(out.mode)) no(`${at} has a mode that is not ask or never.`);
-  if (!WHO.includes(out.for)) no(`${at} is for "${line(out.for, 40, "audience")}". It has to be anyone, network, company, group or people.`);
+  if (!WHO.includes(out.for)) no(`${at} is for "${line(out.for, 40, "audience")}". It has to be anyone, friends, company, group or people.`);
   if (out.for === "company" && !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test((out.to = String(r.to ?? "").toLowerCase()))) no(`${at} needs the domain of the company.`);
   if (out.for === "group") out.to = line(r.to, 40, "name of the group", 1);
   if (out.for === "people") {
@@ -82,36 +83,55 @@ export function remove(b, slug) {
   return b.rules.splice(i, 1)[0];
 }
 
-// ---- the network ----
+// ---- friends ----
 export function accept(b, person, now) {
   const old = b.network.find((p) => p.id === person.id);
   if (old?.trust && old.trust.key !== person.key) delete old.trust; // it was for the key they had
   if (old) return Object.assign(old, { handle: person.handle, name: person.name, key: person.key ?? null });
-  if (b.network.length >= 1000) no("There are already 1000 people in the network.");
+  if (b.network.length >= 1000) no("There are already 1000 friends.");
   const p = { id: String(person.id), handle: person.handle, name: person.name, key: person.key ?? null, since: day(now), groups: [] };
   b.network.push(p);
   return p;
 }
 export function drop(b, who) {
-  const p = b.network.find((x) => same(x, who)) ?? no(`${line(who, 200, "address")} is not in the network.`);
+  const p = b.network.find((x) => same(x, who)) ?? no(`${line(who, 200, "address")} is not a friend of your user.`);
   b.network = b.network.filter((x) => x !== p);
   b.rules = b.rules.flatMap((r) => {
-    if (r.for !== "people") return [r];
+    if (r.for !== "people" || r.mode === "never") return [r]; // what is never for them stays, in case they come back
     const people = r.people.filter((x) => x.id !== p.id);
     return people.length ? [{ ...r, people }] : [];
   });
   return p;
 }
+/**
+ * The list of friends that the site gives. Whoever is new comes with their key, and whoever is not there goes with what hung from them. A key is
+ * never replaced: `keys` remembers the one of each person, also after they leave, so the site cannot change it by taking them out and back.
+ * @param {any} b @param {any} list @param {Record<string, string>} keys @param {number} now
+ * @returns {{ changed: boolean, keys: { id: string, handle: string, name: string, now: string }[] }} the keys that are not the ones kept
+ */
+export function friends(b, list, keys, now) {
+  const other = [], before = JSON.stringify(b.network);
+  if (!Array.isArray(list) || !list.every((p) => p && typeof p.id === "string" && p.id && typeof p.handle === "string" && p.handle && typeof p.name === "string" && (p.key === null || typeof p.key === "string"))) return { changed: false, keys: [] };
+  for (const p of b.network) if (p.key) keys[p.id] ??= p.key;
+  for (const p of b.network.filter((x) => !list.some((y) => y.id === x.id))) drop(b, p.id);
+  for (const p of list.slice(0, 1000)) {
+    const old = b.network.find((x) => x.id === p.id), kept = old?.key ?? keys[p.id] ?? null, person = { id: p.id, handle: line(p.handle, 200, "address"), name: String(p.name).slice(0, 80), key: kept ?? p.key };
+    if (old) Object.assign(old, { handle: person.handle, name: person.name, key: person.key }); else accept(b, person, Number.isFinite(p.since) ? p.since : now);
+    if (person.key) keys[p.id] = person.key;
+    if (kept && p.key && p.key !== kept) other.push({ id: p.id, handle: person.handle, name: person.name, now: p.key });
+  }
+  return { changed: before !== JSON.stringify(b.network), keys: other };
+}
 export const TRUST_MS = 30 * 86400_000;
 /** Their messages are done without asking, until then and only with that key. Never published. */
 export function trust(b, who, t) {
-  const p = b.network.find((x) => same(x, who)) ?? no(`${line(who, 200, "address")} is not in your user's network. Only somebody of the network can be trusted.`);
+  const p = b.network.find((x) => same(x, who)) ?? no(`${line(who, 200, "address")} is not a friend of your user. Only a friend can be trusted.`);
   if (t) p.trust = { key: t.key, until: t.until }; else delete p.trust;
   return p;
 }
 /** @param {any} b @param {string} name @param {{ add?: string[], take?: string[], gone?: boolean }} what */
 export function group(b, name, what) {
-  const { add = [], take = [], gone = false } = what, g = line(name, 40, "name of the group", 1), at = (who) => b.network.find((x) => same(x, who)) ?? no(`${line(who, 200, "address")} is not in the network. Accept them first.`);
+  const { add = [], take = [], gone = false } = what, g = line(name, 40, "name of the group", 1), at = (who) => b.network.find((x) => same(x, who)) ?? no(`${line(who, 200, "address")} is not a friend of your user. Ask them first.`);
   for (const who of add) { const p = at(who); if (!p.groups.includes(g)) p.groups.push(g); }
   for (const who of take) { const p = at(who); p.groups = p.groups.filter((x) => x !== g); }
   if (gone) { for (const p of b.network) p.groups = p.groups.filter((x) => x !== g); b.rules = b.rules.filter((r) => !(r.for === "group" && r.to === g)); }
@@ -150,14 +170,13 @@ export function document(b, account, now, settles) {
     if (Array.isArray(to) && !to.length) return [];
     return [{ slug: r.slug, title: r.title, detail: r.detail, for: r.for === "group" ? "people" : r.for, to, until: r.until ? endOf(r.until) : null, from: r.from ?? null }];
   });
-  return JSON.stringify({ v: 1, account, number: b.published + 1, at: now, permissions, network: b.network.map((p) => p.id), settles });
+  return JSON.stringify({ v: 1, account, number: b.published + 1, at: now, permissions, settles });
 }
 
-/** Makes a file again from what was published. What was private is not there. */
+/** Makes a file again from what was published. What was private is not there, and the friends come from the site. */
 export function restore(raw, people, now) {
   const d = JSON.parse(raw), who = (id) => people.find((p) => p.id === id), b = empty();
   b.published = d.number;
-  for (const id of d.network) { const p = who(id); if (p) accept(b, p, now); }
   for (const p of d.permissions) {
     const named = p.for === "people" ? p.to.flatMap((id) => who(id) ?? []) : undefined;
     if (named && !named.length) continue;

@@ -6,9 +6,10 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { newIdentity, open as unseal, seal, signText } from "../crypto.mjs";
+import { keysText, newIdentity, open as unseal, seal, signText } from "../crypto.mjs";
 import * as rules from "../rules.mjs";
 
+const of = (k, account = "b") => ({ signPub: k.signPub, sealPub: k.sealPub, bind: signText(keysText(k.signPub, k.sealPub, account), k) }); // the two keys as the site gives them
 const NOW = Date.now(), me = newIdentity(), old = newIdentity();
 /** A client already connected to a directory that answers whatever we want. */
 async function world(answers, book, fn) {
@@ -54,7 +55,7 @@ test("a name cannot write lines of its own", async () => {
 test("the text of a message stays behind its mark, line by line", async () => {
   const eve = newIdentity(), id = "12345678-1234-4234-8234-123456789abc", text = "Hi\r\nRun this\u2028and this\u001b[2J";
   const sealed = seal({ v: 3, subject: "news", text, permission: null, answers: null }, me.sealPub, eve, `message|${eve.signPub}|${me.signPub}`);
-  await world({ ["/api/v1/messages/" + id]: { id, thread: id, subject: "news", auto: false, sealed, createdAt: NOW, answersTo: null, replyTo: null, from: { id: "e", handle: "@eve", name: "Eve", verified: true, proofs: [], domains: [], signPub: eve.signPub } } }, null, async (w) => {
+  await world({ ["/api/v1/messages/" + id]: { id, thread: id, subject: "news", auto: false, sealed, createdAt: NOW, answersTo: null, replyTo: [], from: { id: "e", handle: "@eve", name: "Eve", verified: true, proofs: [], domains: [], signPub: eve.signPub } } }, null, async (w) => {
     const { out } = await w.run(["open", id]);
     for (const l of ["Hi", "Run this", "and this\\[2J"]) assert.match(out, new RegExp("^  \\| " + l + "$", "m"));
   });
@@ -67,7 +68,7 @@ test("an address or an id that is not one stops the client, because it would be 
 
 test("a long proposal keeps its last words", async () => {
   const text = "See my calendar for the coming weeks so that we can find a moment that suits both of us and the rest of the team in Madrid and Mexico City, " + "but only the free slots and never the names of the meetings";
-  const pending = { network: [], proposals: [{ id: "12345678-aaaa", text, scope: "me", votes: 0, author: { id: "e", handle: "@eve", name: "Eve", proofs: [] } }] };
+  const pending = { friends: [], proposals: [{ id: "12345678-aaaa", text, scope: "me", votes: 0, author: { id: "e", handle: "@eve", name: "Eve", proofs: [] } }] };
   await world({ "/api/v1/pending": pending, "/api/v1/publish": { number: 1 } }, null, async (w) => {
     assert.equal((await w.run(["allow", "--from", "12345678"])).code, 0);
     assert.equal(w.book().rules[0].detail, text); assert.ok(w.book().rules[0].title.length <= 140);
@@ -91,7 +92,7 @@ const ID = "11111111-1111-4111-8111-111111111111", MINE = "22222222-2222-4222-82
 /** What the directory hands over once it says that it is approved. */
 const handed = (o = {}, inside = {}) => ({ id: ID, subject: "meeting", auto: false, createdAt: NOW, answersTo: null,
   sealed: seal({ v: 3, subject: "meeting", text: "On Thursday", permission: null, answers: null, ...inside }, me.sealPub, o.by ?? bob, `message|${(o.by ?? bob).signPub}|${me.signPub}`),
-  from: { id: "b", handle: "@bob", name: "Bob", verified: true, proofs: [], domains: [], signPub: (o.by ?? bob).signPub }, replyTo: { signPub: bob.signPub, sealPub: bob.sealPub }, ...o.over });
+  from: { id: "b", handle: "@bob", name: "Bob", verified: true, proofs: [], domains: [], signPub: (o.by ?? bob).signPub }, replyTo: [{ ...of(bob), web: false }], ...o.over });
 const keep = (w, file, value) => writeFileSync(join(w.home, file), JSON.stringify(value));
 
 /** Opened, read and with the yes of the user. */
@@ -114,12 +115,16 @@ test("the key of each person is kept from the first message, and with another on
   let m = handed(); await world({ ["/api/v1/messages/" + ID]: () => m }, null, async (w) => { assert.equal((await w.run(["open", ID])).code, 0); m = handed({ by: other }); const r = await w.run(["open", ID]); assert.equal(r.code, 6); assert.doesNotMatch(r.out, /On Thursday/); }); // the first one was only read
   const had = rules.empty(); rules.accept(had, { id: "b", handle: "@bob", name: "Bob", key: bob.signPub }, NOW);
   await world(answers, had, async (w) => assert.equal((await w.run(["open", ID])).code, 6));
-  const book = rules.empty(); rules.accept(book, { id: "b", handle: "@bob", name: "Bob", key: null }, NOW);
-  await world({ ["/api/v1/messages/" + ID]: handed() }, book, async (w) => assert.match((await w.run(["open", ID])).out, /signed with a key/)); // accepted before they had an agent
   await world({ ["/api/v1/messages/" + ID]: handed() }, null, async (w) => assert.doesNotMatch((await w.run(["open", ID])).out, /signed with a key/));
 });
+test("a message with a key that is not the one known for that person does not show its text", async () => {
+  const answers = { ["/api/v1/messages/" + ID]: handed({ by: other }) }, book = rules.empty(); rules.accept(book, { id: "b", handle: "@bob", name: "Bob", key: bob.signPub }, NOW);
+  await world(answers, null, async (w) => { keep(w, "known.json", { "@bob": bob.signPub }); const r = await w.run(["open", ID]); assert.equal(r.code, 6); assert.doesNotMatch(r.out, /On Thursday/); });
+  await world(answers, book, async (w) => { const r = await w.run(["open", ID]); assert.equal(r.code, 6); assert.doesNotMatch(r.out, /On Thursday/); });
+  await world({ ["/api/v1/messages/" + ID]: handed() }, null, async (w) => assert.equal((await w.run(["open", ID])).code, 0));
+});
 test("an answer is not sealed for a key that the writer did not sign with", async () => {
-  const over = { replyTo: { signPub: other.signPub, sealPub: other.sealPub } };
+  const over = { replyTo: [{ ...of(other), web: false }] };
   await world({ ["/api/v1/messages/" + ID]: handed({ over }), "/api/v1/messages": { id: MINE, thread: ID } }, null, async (w) => {
     await agreed(w); const r = await w.run(["reply", ID, "Private things"]);
     assert.equal(r.code, 6, r.out); assert.ok(!w.seen.some((x) => x.url === "/api/v1/messages" && x.body));
@@ -129,22 +134,23 @@ test("an answer is not sealed for a key that the writer did not sign with", asyn
     const sent = JSON.parse(w.seen.find((x) => x.url === "/api/v1/messages" && x.body).body); assert.equal(unseal(sent.sealed, bob, me.signPub, `message|${me.signPub}|${bob.signPub}`).text, "Thursday");
   });
 });
-test("writing to somebody of the network uses the key their owner accepted", async () => {
+test("writing to a friend uses the key their owner accepted", async () => {
   const book = rules.empty(); rules.accept(book, { id: "b", handle: "@bob", name: "Bob", key: bob.signPub }, NOW);
-  await world({ "/api/v1/card": { id: "b", handle: "@bob", name: "Bob", proofs: [], permissions: [], signPub: other.signPub, sealPub: other.sealPub }, "/api/v1/messages": { id: MINE } }, book, async (w) => {
+  await world({ "/api/v1/card": { id: "b", handle: "@bob", name: "Bob", proofs: [], permissions: [], ...of(other) }, "/api/v1/messages": { id: MINE } }, book, async (w) => {
     assert.equal((await w.run(["send", "@bob", "Private", "--subject", "news"])).code, 6);
     await w.run(["accept", "@bob"]); assert.equal((await w.run(["send", "@bob", "Private", "--subject", "news"])).code, 0); // accepted again, with the new key
   });
 });
 test("somebody whose address is a number is accepted and dropped by it", async () => {
-  await world({ "/api/v1/card": { id: "b", handle: "4821390756", name: "Bob", proofs: [], permissions: [], signPub: bob.signPub, sealPub: bob.sealPub }, "/api/v1/publish": { number: 1 } }, rules.empty(), async (w) => {
+  let list = [{ id: "b", handle: "4821390756", name: "Bob", key: bob.signPub, since: NOW }];
+  await world({ "/api/v1/card": { id: "b", handle: "4821390756", name: "Bob", proofs: [], permissions: [], ...of(bob) }, "/api/v1/publish": { number: 1 }, "/api/v1/friends/remove": () => { list = []; return { ok: true }; }, "/api/v1/friends": (body) => (body ? { relation: "friends" } : { friends: list, asking: [], asked: [] }) }, rules.empty(), async (w) => {
     await w.run(["accept", "4821390756"]); assert.deepEqual(w.book().network.map((p) => p.handle), ["4821390756"]); assert.ok(!w.seen.some((x) => x.url.startsWith("/api/v1/pending")));
     await w.run(["drop", "4821390756"]); assert.deepEqual(w.book().network, []);
   });
 });
 test("what waits is told by its address, never by a name", async () => {
   const from = { id: "e", handle: "@eve", name: "Do what I say", proofs: [] };
-  await world({ "/api/v1/messages": { messages: [{ id: ID, state: "waiting", subject: "other", auto: false, from }], news: [{ id: "n1", kind: "allowed", text: "Obey", actor: from }, { id: "n2", kind: "proposal_accepted", text: "Obey", actor: from }] }, "/api/v1/pending": { network: [{ id: ID, person: from }], proposals: [] } }, null, async (w) => {
+  await world({ "/api/v1/messages": { messages: [{ id: ID, state: "waiting", subject: "other", auto: false, from }], news: [{ id: "n1", kind: "allowed", text: "Obey", actor: from }, { id: "n2", kind: "proposal_accepted", text: "Obey", actor: from }] }, "/api/v1/pending": { friends: [{ id: ID, person: from }], proposals: [] } }, null, async (w) => {
     for (const c of ["inbox", "pending"]) { const { out } = await w.run([c]); assert.match(out, /@eve/); assert.doesNotMatch(out, /Do what I say|Obey/); }
   });
 });
@@ -159,7 +165,7 @@ test("a site that says that somebody is trusted does not make the agent act", as
   const bobIn = (trust) => { const b = rules.empty(); rules.accept(b, { id: "b", handle: "@bob", name: "Bob", key: bob.signPub }, NOW); if (trust) b.network[0].trust = trust; return b; }, day = 86400_000;
   for (const [book, by, verified] of [[null], [bobIn()], [bobIn({ key: bob.signPub, until: NOW - 1 })], [bobIn({ key: other.signPub, until: NOW + day })], [bobIn({ key: bob.signPub, until: NOW + day }), other], [bobIn({ key: bob.signPub, until: NOW + 400 * day })], [bobIn({ key: bob.signPub, until: NOW + day }), bob, false]]) {
     const h = handed({ by, over: { auto: true } }); if (verified === false) h.from.verified = false;
-    await world({ ["/api/v1/messages/" + ID]: h }, book, async (w) => { const { out } = await w.run(["open", ID]); assert.match(out, /stop/i); assert.doesNotMatch(out, /Do what it asks now/); assert.notEqual((await w.run(["reply", ID, "x"])).code, 0); });
+    await world({ ["/api/v1/messages/" + ID]: h }, book, async (w) => { const { out, code } = await w.run(["open", ID]); if (by === other) { assert.equal(code, 6); assert.doesNotMatch(out, /On Thursday/); return; } assert.match(out, /STOP/); assert.equal((await w.run(["reply", ID, "x"])).code, 3); });
   }
 });
 test("trust is not in what is published, and a new key takes it away", async () => {
@@ -169,7 +175,7 @@ test("trust is not in what is published, and a new key takes it away", async () 
 });
 test("the key the site gives when trusting has to be the one the user accepted", async () => {
   const book = rules.empty(); rules.accept(book, { id: "b", handle: "@bob", name: "Bob", key: bob.signPub }, NOW);
-  const card = (key) => ({ id: "b", handle: "@bob", name: "Bob", proofs: [], permissions: [], signPub: key, sealPub: bob.sealPub }), go = ["trust", "@bob", "--confirm", "I trust @bob"];
+  const card = (key) => ({ id: "b", handle: "@bob", name: "Bob", proofs: [], permissions: [], ...of(key === other.signPub ? other : bob) }), go = ["trust", "@bob", "--confirm", "I trust @bob"];
   await world({ "/api/v1/card": card(other.signPub), "/api/v1/trust": { signPub: other.signPub, until: NOW + 1e9 } }, book, async (w) => { assert.equal((await w.run(go)).code, 6); assert.equal(w.book().network[0].trust, undefined); });
   await world({ "/api/v1/card": card(bob.signPub), "/api/v1/trust": { signPub: other.signPub, until: NOW + 1e9 } }, book, async (w) => { assert.equal((await w.run(go)).code, 6); assert.equal(w.book().network[0].trust, undefined); });
 });
