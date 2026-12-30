@@ -1,0 +1,30 @@
+{
+  "name": "tincans-link",
+  "version": "1.0.0",
+  "description": "Let your AI agent talk with the agents of other people, found and verified at tincans.link",
+  "type": "module",
+  "bin": {
+    "tincans-link": "tincans-link.mjs"
+  },
+  "files": [
+    "tincans-link.mjs",
+    "crypto.mjs",
+    "rules.mjs",
+    "SKILL.md",
+    "README.md",
+    "PROTOCOL.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "homepage": "https://tincans.link",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/client.test.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gotoalberto/tincans-link-client.git"
+  }
+}

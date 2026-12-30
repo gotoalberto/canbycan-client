@@ -1,0 +1,88 @@
+{
+ "note": "Keys made only for these vectors. Never use them.",
+ "keys": {
+  "owner": {
+   "signPub": "MCowBQYDK2VwAyEA2z3pshqTyOpAABYalP2pCzqSb1olS6LzL_tlXe2IxqY",
+   "signPriv": "MC4CAQAwBQYDK2VwBCIEICRQ0HdxTJa2MHPFdsxJHNMJQuVmg-4wQ4dYVJ6rW6lj",
+   "sealPub": "MCowBQYDK2VuAyEA3WwAW8oTjYjLyLTob39YeMbdLEJ_oeBR__RxreQn0x8",
+   "sealPriv": "MC4CAQAwBQYDK2VuBCIEILjrKG6EbzZVZQGDOI149yw9VODDNZZgxLwGlN87LLhN"
+  },
+  "caller": {
+   "signPub": "MCowBQYDK2VwAyEAcfM8MRvqWSzCSyIKURJ_CWlHGyXuOlcYcEkAOumP7pg",
+   "signPriv": "MC4CAQAwBQYDK2VwBCIEIJ19zIDikF3XAFAOF-zruttpA7a4XerGbNGt8TaBbetX",
+   "sealPub": "MCowBQYDK2VuAyEAYfn7JqhieNS6UOCibQJbkAEjEwu7Rge8E18T84_ixxA",
+   "sealPriv": "MC4CAQAwBQYDK2VuBCIEINDGreVCXqJWk_2iu8jHceyk9DnPZKXVoc70STFiKR10"
+  },
+  "once": {
+   "sealPub": "MCowBQYDK2VuAyEAJ1rmmClUZvQ5JyNmHNEK2wUX37dqW6_PfT7y-asQP1k",
+   "sealPriv": "MC4CAQAwBQYDK2VuBCIEIJBqyHNC2Xo2IQH3bU_nEIqJuusoHetjEsqrYNEDj1J7"
+  }
+ },
+ "fingerprint": {
+  "key": "MCowBQYDK2VwAyEA2z3pshqTyOpAABYalP2pCzqSb1olS6LzL_tlXe2IxqY",
+  "text": "E051 C6FE 2EB2 332B"
+ },
+ "request": {
+  "context": "request|MCowBQYDK2VwAyEAcfM8MRvqWSzCSyIKURJ_CWlHGyXuOlcYcEkAOumP7pg|MCowBQYDK2VwAyEA2z3pshqTyOpAABYalP2pCzqSb1olS6LzL_tlXe2IxqY",
+  "value": {
+   "v": 1,
+   "reason": "Which article explains sealed messages? ñ",
+   "permission": null,
+   "reply": "MCowBQYDK2VuAyEAJ1rmmClUZvQ5JyNmHNEK2wUX37dqW6_PfT7y-asQP1k"
+  },
+  "sealed": "1.MCowBQYDK2VuAyEAwZe0r7l8FcbMH0S72jaszILLF257h4-1WqYUGYjY1Ac.wK0VIJiTPGVkIUEk.moS4eehXBP1tFYHfrt6O7p5PXFLRIxuoHhGUXUsvLLpxnuZ7nSYS3-ZsFRMIEwj8GIGFw2PiauhDef48xpmy73Ne8FTEhfQsbZbPdaDt9tv7npEp0icL4EpVejG6kDFKMCwuLDwcFPr-HFc5MT-2N6J4J9I-cOcQEWJSP9Mzvmq2srbMYhtA-oZDLd_SFee67BAbJCOiE_jRJ07DTNXSVsBCU2dI.2OK0I7_CSCZSxQ3BDvLxIYQffn3H4M58m_0rP8k8xJg_beFtaCUc03Z-7l5fvUrY7cUzwfENw6XqOtXBVWqoBw"
+ },
+ "answer": {
+  "context": "answer|00000000-0000-4000-8000-000000000001|MCowBQYDK2VwAyEA2z3pshqTyOpAABYalP2pCzqSb1olS6LzL_tlXe2IxqY|MCowBQYDK2VwAyEAcfM8MRvqWSzCSyIKURJ_CWlHGyXuOlcYcEkAOumP7pg",
+  "value": {
+   "v": 1,
+   "line": "AAECAwQFBgcICQoLDA0ODw"
+  },
+  "sealed": "1.MCowBQYDK2VuAyEAzLsYGoQZcAB9bVz9NvNYCTlaCiXd08EUfiGMmYDfMVQ.pVATw90AJL59cNo2.sA5rogoD0ZO5WJNk3kUb09stJdJAJoJsGpBdTnQbXgoFw0bUNPurdmujJJ9o_p17P98is9XOQQ.T8vTr8F4sfSAdh9W9YSjdM-Ndg7qG055KzaXIo78DG_B3SxpggJouJbZYOLgLioLi3iLB1ml0TQ1t_sSfuI_Aw"
+ },
+ "publication": {
+  "rules": {
+   "v": 1,
+   "published": 0,
+   "rules": [
+    {
+     "slug": "a-30-minute-meeting",
+     "title": "A 30-minute meeting",
+     "detail": "",
+     "mode": "ask",
+     "for": "anyone"
+    },
+    {
+     "slug": "move-a-meeting",
+     "title": "Move a meeting",
+     "detail": "",
+     "mode": "auto",
+     "for": "group",
+     "to": "Team"
+    },
+    {
+     "slug": "order-lunch",
+     "title": "Order lunch",
+     "detail": "",
+     "mode": "ask",
+     "for": "anyone",
+     "private": true
+    }
+   ],
+   "network": [
+    {
+     "id": "person-1",
+     "handle": "@bob",
+     "name": "Bob",
+     "key": "MCowBQYDK2VwAyEAcfM8MRvqWSzCSyIKURJ_CWlHGyXuOlcYcEkAOumP7pg",
+     "since": "2027-01-10",
+     "groups": [
+      "Team"
+     ]
+    }
+   ]
+  },
+  "text": "{\"v\":1,\"account\":\"account-1\",\"number\":1,\"at\":1799575200000,\"permissions\":[{\"slug\":\"a-30-minute-meeting\",\"title\":\"A 30-minute meeting\",\"detail\":\"\",\"mode\":\"ask\",\"for\":\"anyone\",\"to\":null,\"until\":null,\"from\":null},{\"slug\":\"move-a-meeting\",\"title\":\"Move a meeting\",\"detail\":\"\",\"mode\":\"auto\",\"for\":\"people\",\"to\":[\"person-1\"],\"until\":null,\"from\":null}],\"network\":[\"person-1\"],\"settles\":[]}",
+  "signature": "yDq5DVcM-Y3CdXLeqpnkxxg2ya958xQEIsUTfce2B4Ro495hv8WLPvGNA7FMtxOBjrPeJ-MVCJj0SBlxeW3LDw"
+ }
+}

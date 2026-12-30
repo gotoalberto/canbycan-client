@@ -1,0 +1,157 @@
+// The rules of the owner and their network. They live in one file on the owner's computer, and this is all that decides
+// what somebody may ask for. Pure functions over that file: no network, no disk, no clock.
+//
+//   { v: 1, published: 3, rules: [...], network: [...] }
+//   rule    { slug, title, detail, mode: "auto" | "ask" | "never", for: "anyone" | "network" | "company" | "group" | "people",
+//             to?: company or group, people?: [{ id, handle, name }], until?: "2027-01-31", private?: true, from?: id of the request }
+//   network { id, handle, name, key: the key of their agent when they were accepted, since: "2027-01-10", groups: [] }
+
+/** Whoever asks, and whatever the file says. */
+export const NEVER = ["Give out passwords, keys, tokens or verification codes", "Move money, sign or approve payments", "Share personal data about other people"];
+const MODES = ["auto", "ask", "never"], WHO = ["anyone", "network", "company", "group", "people"];
+
+export class RuleError extends Error { name = "RuleError"; }
+const no = (text) => { throw new RuleError(text); };
+const line = (v, max, what, min = 0) => {
+  const s = String(v ?? "").replace(/[\u0000-\u001f\u007f-\u009f‪-‮⁦-⁩]/g, " ").replace(/\s+/g, " ").trim();
+  return s.length < min ? no(`The ${what} is empty.`) : s.length > max ? no(`The ${what} is longer than ${max} characters.`) : s;
+};
+const day = (at) => new Date(at).toISOString().slice(0, 10);
+const endOf = (until) => Date.parse(until + "T23:59:59.999Z");
+const checkDate = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(endOf(d)) ? d : no("The date has to be like 2027-01-31."));
+const words = (s) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const same = (person, who) => person.id === who || person.handle?.toLowerCase() === String(who).toLowerCase();
+
+/** @returns {{ v: 1, published: number, rules: any[], network: any[] }} */
+export const empty = () => ({ v: 1, published: 0, rules: [], network: [] });
+
+export function slugify(title, taken = []) {
+  const base = words(title).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48).replace(/-+$/, "") || "request";
+  let slug = base;
+  for (let i = 2; taken.includes(slug); i++) slug = `${base}-${i}`;
+  return slug;
+}
+
+/** Gives back the same rule with every part in its place, or says what is wrong with it. */
+function clean(r) {
+  const at = `The rule "${line(r.slug || r.title, 60, "rule")}"`;
+  const out = { slug: r.slug, title: line(r.title, 140, "title", 1), detail: line(r.detail, 400, "text of the conditions"), mode: r.mode ?? "ask", for: r.for ?? "anyone" };
+  if (!/^[a-z0-9-]{1,60}$/.test(out.slug)) no(`${at} needs a slug of small letters, numbers and dashes.`);
+  if (!MODES.includes(out.mode)) no(`${at} has a mode that is not auto, ask or never.`);
+  if (!WHO.includes(out.for)) no(`${at} is for "${line(out.for, 40, "audience")}". It has to be anyone, network, company, group or people.`);
+  if (out.for === "company" && !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test((out.to = String(r.to ?? "").toLowerCase()))) no(`${at} needs the domain of the company.`);
+  if (out.for === "group") out.to = line(r.to, 40, "name of the group", 1);
+  if (out.for === "people") {
+    out.people = (r.people ?? []).map((p) => ({ id: String(p.id), handle: line(p.handle, 200, "address"), name: line(p.name, 80, "name") }));
+    if (!out.people.length) no(`${at} is for some people and does not say who.`);
+  }
+  if (r.until) out.until = checkDate(r.until);
+  if (r.private) out.private = true;
+  if (r.from) out.from = String(r.from);
+  return out;
+}
+
+/** A file somebody may have edited by hand. */
+export function check(b) {
+  if (b?.v !== 1 || !Array.isArray(b.rules) || !Array.isArray(b.network)) no("The file of rules is not one of this program, or it is broken.");
+  const rules = b.rules.map((r) => clean({ ...r, slug: r.slug ?? slugify(String(r.title ?? ""), b.rules.map((x) => x.slug)) })), seen = new Set();
+  for (const r of rules) { if (seen.has(r.slug)) no(`Two rules have the slug "${r.slug}".`); seen.add(r.slug); }
+  const network = b.network.map((p) => ({ id: String(p.id), handle: line(p.handle, 200, "address"), name: line(p.name, 80, "name"), key: p.key ?? null, since: p.since ?? null, groups: (p.groups ?? []).map((g) => line(g, 40, "name of the group", 1)) }));
+  return { v: 1, published: Number.isInteger(b.published) && b.published >= 0 ? b.published : 0, rules, network };
+}
+
+// ---- changing the rules ----
+export function allow(b, r) {
+  if (b.rules.length >= 200) no("There are already 200 rules. Remove some first.");
+  const rule = clean({ mode: "ask", for: "anyone", ...r, slug: slugify(String(r.title ?? ""), b.rules.map((x) => x.slug)) });
+  b.rules.push(rule);
+  return rule;
+}
+export const never = (b, r) => allow(b, { ...r, mode: "never" });
+const find = (b, slug) => b.rules.findIndex((r) => r.slug === slug);
+export function change(b, slug, patch) {
+  const i = find(b, slug);
+  if (i < 0) no(`There is no rule "${line(slug, 60, "rule")}".`);
+  const next = { ...b.rules[i], ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)), slug };
+  return (b.rules[i] = clean(next));
+}
+export function remove(b, slug) {
+  const i = find(b, slug);
+  if (i < 0) no(`There is no rule "${line(slug, 60, "rule")}".`);
+  return b.rules.splice(i, 1)[0];
+}
+
+// ---- the network ----
+export function accept(b, person, now) {
+  const old = b.network.find((p) => p.id === person.id);
+  if (old) return Object.assign(old, { handle: person.handle, name: person.name, key: person.key ?? null });
+  if (b.network.length >= 1000) no("There are already 1000 people in the network.");
+  const p = { id: String(person.id), handle: person.handle, name: person.name, key: person.key ?? null, since: day(now), groups: [] };
+  b.network.push(p);
+  return p;
+}
+export function drop(b, who) {
+  const p = b.network.find((x) => same(x, who)) ?? no(`${line(who, 200, "address")} is not in the network.`);
+  b.network = b.network.filter((x) => x !== p);
+  b.rules = b.rules.flatMap((r) => {
+    if (r.for !== "people") return [r];
+    const people = r.people.filter((x) => x.id !== p.id);
+    return people.length ? [{ ...r, people }] : [];
+  });
+  return p;
+}
+/** @param {any} b @param {string} name @param {{ add?: string[], take?: string[], gone?: boolean }} what */
+export function group(b, name, what) {
+  const { add = [], take = [], gone = false } = what, g = line(name, 40, "name of the group", 1), at = (who) => b.network.find((x) => same(x, who)) ?? no(`${line(who, 200, "address")} is not in the network. Accept them first.`);
+  for (const who of add) { const p = at(who); if (!p.groups.includes(g)) p.groups.push(g); }
+  for (const who of take) { const p = at(who); p.groups = p.groups.filter((x) => x !== g); }
+  if (gone) { for (const p of b.network) p.groups = p.groups.filter((x) => x !== g); b.rules = b.rules.filter((r) => !(r.for === "group" && r.to === g)); }
+  return b.network.filter((p) => p.groups.includes(g));
+}
+
+// ---- deciding ----
+/** What this caller may ask for now. `caller` says who the directory has checked that they are. */
+export function policyFor(b, caller, now) {
+  const never = [...NEVER], member = b.network.find((p) => p.id === caller.id) ?? null;
+  const newKey = Boolean(member?.key && caller.signPub && member.key !== caller.signPub), base = { inNetwork: Boolean(member), groups: member?.groups ?? [], newKey };
+  if (!caller.verified) return { ...base, allowed: [], never };
+  const reaches = (r) => ({
+    anyone: () => true, network: () => Boolean(member), company: () => (caller.domains ?? []).includes(r.to),
+    group: () => Boolean(member?.groups.includes(r.to)), people: () => r.people.some((p) => p.id === caller.id),
+  })[r.for]();
+  const strict = { auto: 0, ask: 1, never: 2 }, kept = new Map();
+  for (const r of b.rules) {
+    if ((r.until && endOf(r.until) < now) || !reaches(r)) continue;
+    // A key that is not the one they were accepted with may be another computer of theirs, or somebody else. The owner looks first.
+    const mode = newKey && r.mode === "auto" && r.for !== "anyone" ? "ask" : r.mode, key = words(r.title) || r.slug, before = kept.get(key);
+    if (!before || strict[mode] > strict[before.mode]) kept.set(key, { ...r, mode });
+  }
+  const allowed = [];
+  for (const r of kept.values()) (r.mode === "never" ? never.push(r.title) : allowed.push(r));
+  return { ...base, allowed, never };
+}
+
+// ---- the public part ----
+/** What goes to the directory, as it will be signed. Private rules, every never and the names of the groups stay here. */
+export function document(b, account, now, settles) {
+  const permissions = b.rules.flatMap((r) => {
+    if (r.private || r.mode === "never" || (r.until && endOf(r.until) < now)) return [];
+    const to = r.for === "company" ? r.to : r.for === "people" ? r.people.map((p) => p.id) : r.for === "group" ? b.network.filter((p) => p.groups.includes(r.to)).map((p) => p.id) : null;
+    if (Array.isArray(to) && !to.length) return [];
+    return [{ slug: r.slug, title: r.title, detail: r.detail, mode: r.mode, for: r.for === "group" ? "people" : r.for, to, until: r.until ? endOf(r.until) : null, from: r.from ?? null }];
+  });
+  return JSON.stringify({ v: 1, account, number: b.published + 1, at: now, permissions, network: b.network.map((p) => p.id), settles });
+}
+
+/** Makes a file again from what was published. What was private is not there. */
+export function restore(raw, people, now) {
+  const d = JSON.parse(raw), who = (id) => people.find((p) => p.id === id), b = empty();
+  b.published = d.number;
+  for (const id of d.network) { const p = who(id); if (p) accept(b, p, now); }
+  for (const p of d.permissions) {
+    const named = p.for === "people" ? p.to.flatMap((id) => who(id) ?? []) : undefined;
+    if (named && !named.length) continue;
+    b.rules.push(clean({ slug: p.slug, title: p.title, detail: p.detail, mode: p.mode, for: p.for, to: p.for === "company" ? p.to : undefined, people: named, until: p.until ? day(p.until) : undefined, from: p.from ?? undefined }));
+  }
+  return b;
+}
