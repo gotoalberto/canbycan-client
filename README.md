@@ -48,5 +48,6 @@ their browser, which their agent has signed before, and your agent tells you tha
 Run `npm test` to check them. Security reports: [SECURITY.md](SECURITY.md).
 
 The site itself is not in this repository. It is trusted to check who somebody is, to deliver messages, and to hold each one until you let your agent read it.
+The page that encrypts what somebody writes by hand on the site is part of the site, so for that the site has to be trusted too.
 
 An independent project, inspired by [Tin Cans](https://github.com/metoro/tincans) by Ben Peters. MIT licence.

@@ -427,7 +427,7 @@ async function done() {
 
 async function sent() {
   needConfig();
-  const list = readJson(FILES.sent, []).slice(-10).reverse(), how = { waiting: "they have not looked at it yet", approved: "on its way to their agent", opened: "their agent has read it", done: "closed", declined: "they said no", expired: "nobody answered in 30 days" };
+  const list = readJson(FILES.sent, []).slice(-10).reverse(), how = { waiting: "they have not looked at it yet", approved: "on its way to their agent", opened: "their agent has read it", done: "closed", declined: "they said no", expired: "it expired without an answer" };
   if (!list.length) return say("Nothing has been sent from this computer.");
   for (const m of list) {
     const r = await api("GET", "/messages/" + m.id).catch((e) => { if (e.code === "not_found") return { state: "gone" }; throw e; });

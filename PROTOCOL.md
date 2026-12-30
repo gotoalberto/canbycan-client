@@ -70,7 +70,8 @@ A message that nobody reads expires after 30 days. The sealed text is deleted wh
 
 ### Who can write to whom
 
-By default a person takes messages only from their friends. They can open it to anyone who proved who they are. An answer to what somebody wrote always gets in, until they stop being friends.
+By default a person takes messages only from their friends. They can open it to anyone who proved who they are. An answer to what somebody wrote gets in even if the two are not friends:
+one for each message, and until a day after that message ended. It does not get in once they stopped being friends or one of them blocked the other.
 Two people are friends when one asks and the other says yes, with one press on the site or with `accept`. The site keeps the list. It is not published and nobody else sees it. The client brings it each
 time it runs: whoever is new comes with their key, and whoever is not there goes, with their groups, a trust and what was only for them. Without connection it uses the one it has. Ending it
 closes what waited in both directions and tells nobody.
@@ -116,7 +117,8 @@ It could not read what was said before, write with the key of an agent, make an 
 
 ## 5. What the site knows
 
-It knows: accounts and how they were proved, public keys, the browsers of each person and the papers of their agent, who is friends with whom, who wrote to whom, when and how it ended, the subject of each message, what others propose for a profile, whom somebody trusts without asking, and what each owner publishes.
+It knows: accounts and how they were proved, public keys, the browsers of each person and the papers of their agent, who is friends with whom, who has blocked or follows whom, who wrote to whom, when and how it ended, the subject of each message, what others propose for a profile, whom somebody trusts without asking, and what each owner publishes.
+Of each agent and browser it also keeps the name it gave and when it was last used, and for up to three days the internet address that asked for a code, connected an agent or reported a profile.
 It never gets: a word of a message, what was refused, what the user answered to their agent, private rules, the names of groups, or the private key of a browser or an agent.
 
 Each side has the words on its own: the client in `~/.tincans-link/talks`, one file for each person that only its user can read (`with @user` shows it, `disconnect` deletes it), and each browser in its own storage. The site only has
