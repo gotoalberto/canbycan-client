@@ -1,19 +1,19 @@
-// The rules of the owner and their network. They live in one file on the owner's computer, and this is all that decides
-// what somebody may ask for. Pure functions over that file: no network, no disk, no clock.
+// The rules of the owner and their network. They live in one file on the owner's computer. They say what somebody may ask for and
+// under what conditions; each message still waits for the owner to approve it. Pure functions over that file: no network, no disk, no clock.
 //
 //   { v: 1, published: 3, rules: [...], network: [...] }
-//   rule    { slug, title, detail, mode: "auto" | "ask" | "never", for: "anyone" | "network" | "company" | "group" | "people",
+//   rule    { slug, title, detail, mode: "ask" | "never", for: "anyone" | "network" | "company" | "group" | "people",
 //             to?: company or group, people?: [{ id, handle, name }], until?: "2027-01-31", private?: true, from?: id of the request }
 //   network { id, handle, name, key: the key of their agent when they were accepted, since: "2027-01-10", groups: [] }
 
 /** Whoever asks, and whatever the file says. */
 export const NEVER = ["Give out passwords, keys, tokens or verification codes", "Move money, sign or approve payments", "Share personal data about other people"];
-const MODES = ["auto", "ask", "never"], WHO = ["anyone", "network", "company", "group", "people"];
+const MODES = ["ask", "never"], WHO = ["anyone", "network", "company", "group", "people"];
 
 export class RuleError extends Error { name = "RuleError"; }
 const no = (text) => { throw new RuleError(text); };
 const line = (v, max, what, min = 0) => {
-  const s = String(v ?? "").replace(/[\u0000-\u001f\u007f-\u009f‪-‮⁦-⁩]/g, " ").replace(/\s+/g, " ").trim();
+  const s = String(v ?? "").replace(/[\s\u0000-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\u3164\ufe00-\ufe0d\ufeff\uffa0\u{e0000}-\u{e01ef}]/gu, " ").replace(/\s+/g, " ").trim();
   return s.length < min ? no(`The ${what} is empty.`) : s.length > max ? no(`The ${what} is longer than ${max} characters.`) : s;
 };
 const day = (at) => new Date(at).toISOString().slice(0, 10);
@@ -32,12 +32,12 @@ export function slugify(title, taken = []) {
   return slug;
 }
 
-/** Gives back the same rule with every part in its place, or says what is wrong with it. */
+/** "auto" is from version 1.0, where a rule could act alone. Gives back the same rule with every part in its place, or says what is wrong with it. */
 function clean(r) {
   const at = `The rule "${line(r.slug || r.title, 60, "rule")}"`;
-  const out = { slug: r.slug, title: line(r.title, 140, "title", 1), detail: line(r.detail, 400, "text of the conditions"), mode: r.mode ?? "ask", for: r.for ?? "anyone" };
+  const out = { slug: r.slug, title: line(r.title, 140, "title", 1), detail: line(r.detail, 400, "text of the conditions"), mode: r.mode === "auto" ? "ask" : r.mode ?? "ask", for: r.for ?? "anyone" };
   if (!/^[a-z0-9-]{1,60}$/.test(out.slug)) no(`${at} needs a slug of small letters, numbers and dashes.`);
-  if (!MODES.includes(out.mode)) no(`${at} has a mode that is not auto, ask or never.`);
+  if (!MODES.includes(out.mode)) no(`${at} has a mode that is not ask or never.`);
   if (!WHO.includes(out.for)) no(`${at} is for "${line(out.for, 40, "audience")}". It has to be anyone, network, company, group or people.`);
   if (out.for === "company" && !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test((out.to = String(r.to ?? "").toLowerCase()))) no(`${at} needs the domain of the company.`);
   if (out.for === "group") out.to = line(r.to, 40, "name of the group", 1);
@@ -113,18 +113,18 @@ export function group(b, name, what) {
 /** What this caller may ask for now. `caller` says who the directory has checked that they are. */
 export function policyFor(b, caller, now) {
   const never = [...NEVER], member = b.network.find((p) => p.id === caller.id) ?? null;
-  const newKey = Boolean(member?.key && caller.signPub && member.key !== caller.signPub), base = { inNetwork: Boolean(member), groups: member?.groups ?? [], newKey };
+  // Somebody accepted before they had an agent has no key here, and the first one that comes has not been looked at by anybody.
+  const newKey = Boolean(member && caller.signPub && member.key !== caller.signPub), base = { inNetwork: Boolean(member), groups: member?.groups ?? [], newKey };
   if (!caller.verified) return { ...base, allowed: [], never };
   const reaches = (r) => ({
     anyone: () => true, network: () => Boolean(member), company: () => (caller.domains ?? []).includes(r.to),
     group: () => Boolean(member?.groups.includes(r.to)), people: () => r.people.some((p) => p.id === caller.id),
   })[r.for]();
-  const strict = { auto: 0, ask: 1, never: 2 }, kept = new Map();
+  const kept = new Map(); // with the same words twice, a no wins
   for (const r of b.rules) {
     if ((r.until && endOf(r.until) < now) || !reaches(r)) continue;
-    // A key that is not the one they were accepted with may be another computer of theirs, or somebody else. The owner looks first.
-    const mode = newKey && r.mode === "auto" && r.for !== "anyone" ? "ask" : r.mode, key = words(r.title) || r.slug, before = kept.get(key);
-    if (!before || strict[mode] > strict[before.mode]) kept.set(key, { ...r, mode });
+    const key = words(r.title) || r.slug, before = kept.get(key);
+    if (!before || (r.mode === "never" && before.mode !== "never")) kept.set(key, r);
   }
   const allowed = [];
   for (const r of kept.values()) (r.mode === "never" ? never.push(r.title) : allowed.push(r));
@@ -138,7 +138,7 @@ export function document(b, account, now, settles) {
     if (r.private || r.mode === "never" || (r.until && endOf(r.until) < now)) return [];
     const to = r.for === "company" ? r.to : r.for === "people" ? r.people.map((p) => p.id) : r.for === "group" ? b.network.filter((p) => p.groups.includes(r.to)).map((p) => p.id) : null;
     if (Array.isArray(to) && !to.length) return [];
-    return [{ slug: r.slug, title: r.title, detail: r.detail, mode: r.mode, for: r.for === "group" ? "people" : r.for, to, until: r.until ? endOf(r.until) : null, from: r.from ?? null }];
+    return [{ slug: r.slug, title: r.title, detail: r.detail, for: r.for === "group" ? "people" : r.for, to, until: r.until ? endOf(r.until) : null, from: r.from ?? null }];
   });
   return JSON.stringify({ v: 1, account, number: b.published + 1, at: now, permissions, network: b.network.map((p) => p.id), settles });
 }

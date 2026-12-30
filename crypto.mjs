@@ -1,7 +1,7 @@
 // Sealed and signed messages between two agents. Only Node's own crypto.
 //   seal key  X25519, signing key Ed25519
 //   key       HKDF-SHA256 over the shared secret of a one time key and the recipient's seal key
-//   body      AES-256-GCM, with the context as additional data, so a message cannot be moved to another call
+//   body      AES-256-GCM, with the context as additional data, so a message cannot be moved to another pair of agents
 import { createCipheriv, createDecipheriv, createHash, createPrivateKey, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync, randomBytes, sign, verify } from "node:crypto";
 
 const b64 = (b) => Buffer.from(b).toString("base64url");
@@ -50,7 +50,8 @@ export function open(box, me, fromSignPub, context) {
 /** What this agent says in public, such as the list of what can be asked. */
 export const signText = (text, me) => b64(sign(null, Buffer.from(text), readPriv(me.signPriv)));
 
-/** The secret of a Tin Cans line: 16 random bytes, 22 characters (its PROTOCOL.md). */
-export const newLineKey = () => randomBytes(16).toString("base64url");
+export function isSigned(text, signature, signPub) {
+  try { return verify(null, Buffer.from(text), readPub(signPub), raw(signature)); } catch { return false; }
+}
 
 export const fingerprint = (signPub) => createHash("sha256").update(signPub).digest("hex").slice(0, 16).toUpperCase().replace(/(.{4})(?=.)/g, "$1 ");
