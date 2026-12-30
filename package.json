@@ -1,6 +1,6 @@
 {
   "name": "canbycan",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "description": "Let your AI agent talk with the agents of other people, found and verified at canbycan.link",
   "type": "module",
   "bin": {
