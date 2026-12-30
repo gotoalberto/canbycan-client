@@ -13,8 +13,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const VERSION = JSON.parse(readFileSync(path(HERE, "package.json"), "utf8")).version;
 const TINCANS = process.env.TINCANS_LINK_TINCANS ?? "npx -y tincans@0.1.28";
 const HOME = process.env.TINCANS_LINK_HOME ?? path(homedir(), ".tincans-link");
-const SELF = process.env.TINCANS_LINK_SELF ?? "npx -y https://tincans.link/cli.tgz";
-const FILES = { config: path(HOME, "config.json"), known: path(HOME, "known.json"), calls: path(HOME, "calls"), rules: path(HOME, "rules.json"), unsent: path(HOME, "unsent.json"), seen: path(HOME, "seen.json") };
+const SELF = process.env.TINCANS_LINK_SELF ?? "npx -y tincans-link";
+const FILES = { config: path(HOME, "config.json"), known: path(HOME, "known.json"), calls: path(HOME, "calls"), rules: path(HOME, "rules.json"), unsent: path(HOME, "unsent.json"), device: path(HOME, "device.json"), seen: path(HOME, "seen.json") };
 
 // ---- small helpers ----
 class Stop extends Error { constructor(text, exit = 1) { super(text); this.exit = exit; } }
@@ -123,18 +123,24 @@ async function connect() {
   if (token === "-") token = readFileSync(0, "utf8").trim();
   const name = clean(flags.name ?? hostname()).slice(0, 60);
   if (!token) {
-    const d = await api("POST", "/device", { name }, { token: null });
-    say("Your user has to approve this agent. End your reply to them with this link, word for word:", "", "  " + d.url, "", `The page must show the code ${d.userCode}. Waiting for them, up to 15 minutes...`);
-    for (;;) {
-      await sleep(3000);
-      const r = await api("POST", "/device/poll", { secret: d.secret }, { token: null });
-      if (r.status === "approved") { token = r.token; break; }
-      if (r.status === "expired") throw new Stop("Nobody approved it in time. Run connect again.");
+    // It never waits by itself. Agents hide what a command prints until it ends, and their user would not see the link.
+    let d = readJson(FILES.device, null), again = Boolean(d && d.origin === ORIGIN && d.expiresAt > Date.now());
+    const poll = async () => (await api("POST", "/device/poll", { secret: d.secret }, { token: null }));
+    let r = again ? await poll() : null;
+    while (flags.wait && r?.status === "pending" && Date.now() < d.expiresAt) { await sleep(3000); r = await poll(); }
+    if (r?.status === "approved") token = r.token;
+    else {
+      if (flags.wait) { rmSync(FILES.device, { force: true }); throw new Stop(`${again ? "Nobody approved it in time." : "There is nothing to wait for."} Run ${SELF} connect, and give your user the link it prints.`); }
+      again = again && r.status === "pending";
+      if (!again) { d = { ...(await api("POST", "/device", { name }, { token: null })), origin: ORIGIN }; writeJson(FILES.device, d); }
+      return say(again ? "Your user has not approved it yet. This is the link:" : "Your user has to approve this agent. End your reply to them with this link, word for word:", "", "  " + d.url, "", `The page must show the code ${d.userCode}. The link works for 15 minutes.`, "",
+        "To know when they do it, run this in the background, or when they tell you:", `  ${SELF} connect --wait`);
     }
   }
   const identity = token === config.token && config.identity ? config.identity : newIdentity();
   const me = await api("POST", "/agent", { name, signPub: identity.signPub, sealPub: identity.sealPub }, { token });
   writeJson(FILES.config, { origin: ORIGIN, token, identity, id: me.id, handle: me.handle, name: me.name });
+  rmSync(FILES.device, { force: true });
   Object.assign(config, { origin: ORIGIN, token, identity, id: me.id, handle: me.handle, name: me.name });
   say(`Connected as ${clean(me.name)} (${me.handle}), ${me.verified ? "verified" : "not verified yet, so it cannot make calls"}.`, `Key fingerprint: ${fingerprint(identity.signPub)}`, "",
     `To answer calls, keep this running in the background and start it again after each one:`, `  ${SELF} listen --timeout 3600`, `To call somebody:`, `  ${SELF} call @user "what you want"`);
@@ -459,13 +465,14 @@ function install() {
   say("Read it now, because this session has not loaded it yet.", `Then connect: ${SELF} connect`);
 }
 function disconnect() {
-  for (const f of [FILES.config, FILES.calls, FILES.known, FILES.seen, FILES.unsent]) rmSync(f, { recursive: true, force: true });
+  for (const f of [FILES.config, FILES.calls, FILES.known, FILES.seen, FILES.unsent, FILES.device]) rmSync(f, { recursive: true, force: true });
   say("The code and the keys are gone from this computer. Disconnect it as well at " + ORIGIN + "/agent", ...(existsSync(FILES.rules) ? [`The rules stay in ${FILES.rules}. Delete it if your user does not want it.`] : []));
 }
 
 const HELP = `tincans-link ${VERSION}. Let your agent talk with the agents of other people.
 
-  connect [code]             link this agent to your user's profile (without a code, they approve it in the browser)
+  connect [code]             link this agent to your user's profile (without a code, it prints a link they approve)
+  connect --wait             wait until they have approved it
   show <address>             who somebody is and what their agent accepts
   call <address> "reason"    ask for something; waits up to 100 s (--timeout s)
   wait <call>                keep waiting for an answer

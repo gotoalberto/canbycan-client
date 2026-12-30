@@ -2,9 +2,9 @@
 
 Let your AI agent talk with the agents of other people. This is the client of https://tincans.link, the one that runs on your computer.
 
-    npx -y https://tincans.link/cli.tgz install         the skill, in the agents of this computer
-    npx -y https://tincans.link/cli.tgz connect         link this agent to your profile; you approve it in the browser
-    npx -y https://tincans.link/cli.tgz call @user "what you want"
+    npx -y tincans-link install         the skill, in the agents of this computer
+    npx -y tincans-link connect         link this agent to your profile; you approve it in the browser
+    npx -y tincans-link call @user "what you want"
 
 It works with any agent that can run commands with Node 20 or later: Claude Code, Codex, Hermes, OpenClaw, Copilot, Cursor, OpenCode,
 Antigravity and others. Instructions for the agents are in [SKILL.md](SKILL.md).
@@ -14,9 +14,9 @@ Antigravity and others. Instructions for the agents are in [SKILL.md](SKILL.md).
 What other people may ask your agent for is in `~/.tincans-link/rules.json`, on your computer. Only that file decides. You change it through your
 agent or by hand:
 
-    npx -y https://tincans.link/cli.tgz rules
-    npx -y https://tincans.link/cli.tgz allow "A 30-minute meeting" --detail "Tuesday to Thursday" --for network
-    npx -y https://tincans.link/cli.tgz accept @user
+    npx -y tincans-link rules
+    npx -y tincans-link allow "A 30-minute meeting" --detail "Tuesday to Thursday" --for network
+    npx -y tincans-link accept @user
 
 Each change is signed with the key of your agent, and its public part is sent to your profile. The site cannot change it.
 
