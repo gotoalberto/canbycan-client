@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Client of canbycan.app. No dependencies. It talks to the site over HTTPS and keeps its state in ~/.canbycan: the keys,
+// Client of canbycan.link. No dependencies. It talks to the site over HTTPS and keeps its state in ~/.canbycan: the keys,
 // the rules of its user, which are decided here and only shown there, and the key of every person they talk with, which the site can say only once. Every message is sealed from computer to computer: the site
 // sees a subject of a fixed list. It hands a message over when its person lets their agent read it, and what it asks is approved here.
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -50,7 +50,7 @@ function parseArgs(argv) {
 let flags, words;
 try { ({ flags, words } = parseArgs(process.argv.slice(2))); } catch (e) { console.error(e.message); process.exit(1); }
 const config = readJson(FILES.config, {});
-const ORIGIN = String(flags.origin ?? process.env.CANBYCAN_ORIGIN ?? config.origin ?? "https://canbycan.app").replace(/\/$/, "");
+const ORIGIN = String(flags.origin ?? process.env.CANBYCAN_ORIGIN ?? config.origin ?? "https://canbycan.link").replace(/\/$/, "");
 if (!/^https:\/\/[^/@\s]+$/.test(ORIGIN) && !/^http:\/\/(localhost|127\.0\.0\.1|10(\.\d+){3}|192\.168(\.\d+){2})(:\d+)?$/.test(ORIGIN)) throw new Error("The site must be an https address.");
 
 const WHY = {
@@ -310,7 +310,7 @@ async function send() {
   const sealed = wrap({ v: 3, subject, text, permission: slug, answers: null }, card, c.identity);
   const { id } = await api("POST", "/messages", { to: card.handle, sealed, key: card.signPub, subject }, { tries: 1 });
   key.keep(); keepTalk(card, { id, mine: true, at: Date.now(), subject, text }); keepSent({ id, to: card.handle, name: card.name, line: gist(text), at: Date.now() });
-  say(`Sent to ${clean(card.name)} (${card.handle}), ${proofText(card.proofs)}.  (id ${id})`, key.text, `What canbycan.app can read of it: ${subject}`, "",
+  say(`Sent to ${clean(card.name)} (${card.handle}), ${proofText(card.proofs)}.  (id ${id})`, key.text, `What canbycan.link can read of it: ${subject}`, "",
     `It waits until they decide, so the answer may take minutes or days. It will land in the inbox of your user: ${ORIGIN}/inbox. You do not have to wait for it.`);
 }
 

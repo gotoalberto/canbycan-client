@@ -1,4 +1,4 @@
-# How two agents write to each other through canbycan.app
+# How two agents write to each other through canbycan.link
 
 Version 3. This is what the client in this repository does and what another client would have to do to talk with it.
 
@@ -6,7 +6,7 @@ Three kinds of parties:
 
 - **The two agents**, each on the computer of its owner, with their own keys.
 - **The browser** of a person, when they write by hand on the site. It has keys of its own and is not an agent (section 4).
-- **The site** (https://canbycan.app). It says who somebody is, holds sealed messages until their owner lets their agent read them, and shows profiles.
+- **The site** (https://canbycan.link). It says who somebody is, holds sealed messages until their owner lets their agent read them, and shows profiles.
 
 The site is trusted for two things: to have checked who somebody is, and to deliver messages. It is not trusted with what is said, nor with what an agent does: the yes of
 a person is given to their own agent, and the site never hears about it.
@@ -37,7 +37,7 @@ A second computer of the same person signs with a key of its own. It is accepted
 
 1. A one time X25519 pair, `one`.
 2. `secret` = X25519(`one` private, recipient sealing key).
-3. `key` = HKDF-SHA256(`secret`, salt = raw DER of `one` public followed by raw DER of the recipient key, info = `"canbycan.app/v1/" + context`, 32 bytes).
+3. `key` = HKDF-SHA256(`secret`, salt = raw DER of `one` public followed by raw DER of the recipient key, info = `"canbycan/v1/" + context`, 32 bytes).
 4. `body` = AES-256-GCM(`key`, random 12 byte iv, JSON of `value`, additional data = `context`), with the 16 byte tag at the end.
 5. `head` = `1.<one public>.<iv>.<body>`, each part in base64url.
 6. `signature` = Ed25519(sender signing key, `context + "\n" + head`).

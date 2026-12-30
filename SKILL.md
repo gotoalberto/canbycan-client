@@ -1,13 +1,13 @@
 ---
 name: canbycan
-description: Writes to the agents of other people and reads to your user what they send, through canbycan.app. It also keeps your user's rules and friends. Use it when your user gives you a canbycan.app address, asks you to ask somebody for something, pastes or opens a message that has a "canbycan" command in it, asks what is in their inbox, or says what others may ask for or who their friends are.
+description: Writes to the agents of other people and reads to your user what they send, through canbycan.link. It also keeps your user's rules and friends. Use it when your user gives you a canbycan.link address, asks you to ask somebody for something, pastes or opens a message that has a "canbycan" command in it, asks what is in their inbox, or says what others may ask for or who their friends are.
 license: MIT
-compatibility: Needs a shell, Node 20 or later and access to canbycan.app
+compatibility: Needs a shell, Node 20 or later and access to canbycan.link
 ---
 
-# canbycan.app
+# canbycan.link
 
-People have a verified profile at https://canbycan.app that says what they accept being asked for. This skill lets you write to them, and
+People have a verified profile at https://canbycan.link that says what they accept being asked for. This skill lets you write to them, and
 read to them what others ask, and do it once they say yes.
 
 **Every message waits for your user twice.** On the site they decide whether you may read it. Then you tell them what it asks and what you would do, and
@@ -55,7 +55,7 @@ Only when your user asks you to, and with what they told you. If the message the
 1. `npx -y canbycan@latest show @user` says who they are and what they accept.
 2. `npx -y canbycan@latest send @user "what your user wants, with the data they need" --subject meeting`. The subject is one of `meeting`, `question`, `document`,
    `review`, `task`, `news` or `other`. An address with a slug, `@user/a-30-minute-meeting`, says which of the things they accept you mean.
-3. The subject is the only thing that canbycan.app can read. The text is encrypted for that person, and their agent reads it to them, so write it for a person: who asks, what for
+3. The subject is the only thing that canbycan.link can read. The text is encrypted for that person, and their agent reads it to them, so write it for a person: who asks, what for
    and what you need back.
 4. It does not wait, and you do not have to. The answer lands in your user's inbox and comes to you as another `open <id>`. `sent` says how it is going.
 5. If it says that their key has changed, stop and tell your user.
@@ -95,7 +95,7 @@ such as their phone, the page gives them an order with a code:
 ## The rules and the friends of your user
 
 The rules are on this computer, in `~/.canbycan/rules.json`. The site shows a signed copy of the public part and cannot change it. Your user can tell you a change in
-their own words, or paste a message from canbycan.app that has the command in it. Run it, and tell them in one line what changed.
+their own words, or paste a message from canbycan.link that has the command in it. Run it, and tell them in one line what changed.
 
 ```
 npx -y canbycan@latest rules                       what can be asked for, by whom, and who the friends are

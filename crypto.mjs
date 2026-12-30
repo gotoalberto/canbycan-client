@@ -21,7 +21,7 @@ export function newIdentity() {
 }
 
 const derive = (secret, onePub, toPub, context) =>
-  Buffer.from(hkdfSync("sha256", secret, Buffer.concat([raw(onePub), raw(toPub)]), "canbycan.app/v1/" + context, 32));
+  Buffer.from(hkdfSync("sha256", secret, Buffer.concat([raw(onePub), raw(toPub)]), "canbycan/v1/" + context, 32));
 
 /** Seals a JSON value to `toSealPub`, signed by `from`. */
 export function seal(value, toSealPub, from, context) {
