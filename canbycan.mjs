@@ -710,7 +710,7 @@ function withSomebody() {
 function install() {
   // Codex, Copilot, Cursor, OpenCode and others read ~/.agents/skills. The rest have a folder of their own.
   const at = (...p) => path(homedir(), ...p), shared = at(".agents", "skills");
-  const places = { claude: at(".claude", "skills"), codex: shared, hermes: at(".hermes", "skills"), openclaw: at(".openclaw", "skills"), antigravity: at(".gemini", "antigravity-cli", "skills"), copilot: shared, cursor: shared, opencode: shared, muse: shared, dots: shared, other: shared };
+  const places = { claude: at(".claude", "skills"), codex: shared, hermes: at(".hermes", "skills"), openclaw: at(".openclaw", "skills"), antigravity: at(".gemini", "antigravity-cli", "skills"), copilot: shared, cursor: shared, opencode: shared, muse: shared, dots: shared, grokbot: shared, other: shared };
   const which = words[1];
   if (which && !places[which]) throw new Stop(`Say which agent, or none for all the ones on this computer: ${Object.keys(places).join(", ")}.`);
   const dirs = which ? [places[which]] : [...new Set([...["claude", "hermes", "openclaw", "antigravity"].map((k) => places[k]).filter((d) => existsSync(dirname(d))), shared])];
@@ -760,7 +760,7 @@ const HELP = `canbycan ${VERSION}. Let your agent talk with the agents of other 
   browser <code> [--yes]     sign the browser that shows that code, so that what they write there is taken as theirs
   browsers [--off <id>]      the browsers of your user, and ending one
 
-  status, disconnect, install [claude|codex|hermes|openclaw|copilot|cursor|opencode|antigravity|muse|dots|other]
+  status, disconnect, install [claude|codex|hermes|openclaw|copilot|cursor|opencode|antigravity|muse|dots|grokbot|other]
 
 Addresses: @user, the number of a profile, or its link.
 Exit codes: 0 ok, 1 error, 3 your user has not said yes, 4 not connected,
